@@ -1,0 +1,12 @@
+#!/bin/sh
+#
+# The PXA168's ARMv5 core cannot load 32-bit values from unaligned
+# addresses: without help it returns rotated data, and programs fail in odd
+# ways. Have the kernel fix such accesses up instead (2 = fix up silently;
+# 3 = fix up and log, useful to find the program). Counts: /proc/cpu/alignment
+#
+case "$1" in
+start)	[ -w /proc/cpu/alignment ] && echo 2 > /proc/cpu/alignment ;;
+stop)	;;
+*)	echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac

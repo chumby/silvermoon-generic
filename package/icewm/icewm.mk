@@ -18,7 +18,14 @@ ICEWM_CONF_OPTS = \
 	-DCONFIG_XPM=ON -DCONFIG_GDK_PIXBUF_XLIB=OFF -DCONFIG_LIBRSVG=OFF \
 	-DCONFIG_FRIBIDI=OFF -DENABLE_NLS=OFF -DCONFIG_I18N=ON \
 	-DCONFIG_FDO_MENUS=OFF -DENABLE_LTO=OFF -DSKIP_TRANSLATIONS=ON \
-	-DMARKDOWN=/bin/true \
+	-DMARKDOWN=/bin/true -DCFGDIR=/etc/icewm \
 	-DXTERMCMD=xterm
+
+
+
+# Imlib2's PNG loader reads PNG chunk headers in place, from unaligned
+# addresses. Without --enable-packing its structs are not packed, and on
+# the ARMv5 core those reads return garbage: icewm crashed on its first PNG.
+IMLIB2_CONF_OPTS += --enable-packing
 
 $(eval $(cmake-package))
