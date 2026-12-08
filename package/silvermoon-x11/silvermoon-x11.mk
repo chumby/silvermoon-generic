@@ -11,6 +11,9 @@ SILVERMOON_X11_LICENSE = GPL-2.0
 SILVERMOON_X11_DEPENDENCIES = xserver_xorg-server xapp_xinit
 
 define SILVERMOON_X11_INSTALL_TARGET_CMDS
+	# Buildroot's Xorg package starts a bare server at boot (S40xorg): the
+	# console stays the default here, X comes from startx or S95xsession
+	rm -f $(TARGET_DIR)/etc/init.d/S40xorg
 	$(INSTALL) -D -m 0644 $(@D)/10-modesetting.conf \
 		$(TARGET_DIR)/etc/X11/xorg.conf.d/10-modesetting.conf
 	$(INSTALL) -D -m 0644 $(@D)/40-touchscreen.conf \

@@ -1,0 +1,6 @@
+#!/bin/sh
+# A network came up: restart ntpd so it resolves its servers and sets the
+# clock now (BusyBox ntpd gives up on names it could not resolve at start).
+[ "$IFACE" = lo ] && exit 0
+[ -x /etc/init.d/S49ntpd ] && /etc/init.d/S49ntpd restart >/dev/null 2>&1
+exit 0
