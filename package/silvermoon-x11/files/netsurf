@@ -1,0 +1,8 @@
+#!/bin/sh
+# NetSurf (framebuffer front end): an SDL window under X, or straight on
+# the display from the text console.
+if [ -n "$DISPLAY" ]; then
+	exec netsurf-fb -f sdl -w 800 -h 560 "$@"
+fi
+[ -r /etc/profile.d/tslib.sh ] && . /etc/profile.d/tslib.sh
+exec netsurf-fb -f linux -w 800 -h 600 "$@"
