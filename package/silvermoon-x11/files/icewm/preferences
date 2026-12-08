@@ -11,7 +11,6 @@ ClockTimeFormat="%H:%M"
 ShowProgramsMenu=0
 ShowThemesMenu=1
 ShowLogoutMenu=1
-LogoutCommand="pkill -x icewm"
 ShutdownCommand="poweroff"
 RebootCommand="reboot"
 ClickToFocus=1
