@@ -13,6 +13,7 @@ SILVERMOON_X11_DEPENDENCIES = xserver_xorg-server xapp_xinit
 # NetSurf: the wrapper, and DejaVu where NetSurf looks for it
 define SILVERMOON_X11_INSTALL_NETSURF
 	$(INSTALL) -D -m 0755 $(@D)/netsurf $(TARGET_DIR)/usr/bin/netsurf
+	$(INSTALL) -D -m 0644 $(@D)/netsurf-Choices $(TARGET_DIR)/usr/share/netsurf/Choices
 	$(INSTALL) -d $(TARGET_DIR)/usr/share/fonts/truetype
 	ln -sfn ../dejavu $(TARGET_DIR)/usr/share/fonts/truetype/dejavu
 endef

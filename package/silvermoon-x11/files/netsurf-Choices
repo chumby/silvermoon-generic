@@ -1,0 +1,3 @@
+homepage_url:about:welcome
+ca_bundle:/etc/ssl/certs/ca-certificates.crt
+ca_path:/etc/ssl/certs

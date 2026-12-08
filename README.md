@@ -119,6 +119,10 @@ keyboard icon (IceWM) shows and hides the on-screen keyboard
 touchscreen. The top button sends `XF86Launch1`: in JWM it opens the menu,
 in IceWM it toggles the keyboard.
 
+`netsurf` starts the web browser. It runs in a window under X, or full
+screen when you start it from the text console. Take a screenshot with
+`xwd -root -out shot.xwd`.
+
 To start X at boot instead of the console, set `XSESSION_AUTOSTART=yes` in
 `/etc/default/xsession`.
 

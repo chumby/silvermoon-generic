@@ -2,7 +2,7 @@
 # NetSurf (framebuffer front end, SDL surface): a window under X, or the
 # whole display from the text console (SDL fbcon driver, touch via tslib).
 if [ -n "$DISPLAY" ]; then
-	exec netsurf-fb -f sdl -w 800 -h 560 "$@"
+	exec netsurf-fb -f sdl -w 800 -h 550 "$@"
 fi
 [ -r /etc/profile.d/tslib.sh ] && . /etc/profile.d/tslib.sh
 export SDL_VIDEODRIVER=fbcon SDL_FBDEV=/dev/fb0
