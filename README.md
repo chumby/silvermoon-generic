@@ -138,6 +138,8 @@ you start X.
 Drives and cards are mounted at `/media/<label>` (`/media/sda1` when there is
 no label). FAT, exFAT and NTFS can be read and written by every user. To turn
 automounting off, delete `/etc/udev/rules.d/90-silvermoon-automount.rules`.
+Run `umount /media/<name>` (or `sync`) before you pull a drive or card out,
+or recent writes may be lost.
 
 The four card slots sit on one internal USB card reader. The reader only
 notices a card while it powers up, so `cardslotd` watches the slots'

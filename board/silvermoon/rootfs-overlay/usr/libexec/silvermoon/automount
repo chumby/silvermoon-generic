@@ -18,7 +18,7 @@ mounted_at() { awk -v d="$1" '$1 == d { print $2; exit }' /proc/mounts; }
 do_add() {
 	[ -n "$(mounted_at $DEV)" ] && return 0
 	TYPE=$(blkid -o value -s TYPE $DEV)
-	LABEL=$(blkid -o value -s LABEL $DEV | tr -c 'A-Za-z0-9._-\n' '_')
+	LABEL=$(blkid -o value -s LABEL $DEV | tr -c 'A-Za-z0-9._\n-' '_')
 	OPTS=noatime
 	case "$TYPE" in
 	vfat)	modprobe -q vfat; OPTS="$OPTS,umask=000,utf8,shortname=mixed" ;;
