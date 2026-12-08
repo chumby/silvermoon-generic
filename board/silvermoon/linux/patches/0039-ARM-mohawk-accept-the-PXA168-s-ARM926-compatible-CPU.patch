@@ -1,0 +1,113 @@
+From f1bbb54779cad8ed69a012d0b0876b6568cb4646 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Fri, 4 Dec 2026 18:05:35 -0800
+Subject: [PATCH 39/50] ARM: mohawk: accept the PXA168's ARM926-compatible CPU
+ ID
+
+The PXA168's Mohawk core reports an ARM926-compatible main ID
+(0x4115926x) until SEL_MRVL_ID, bit 8 of the CIU CPU_CONF register
+(0xd4282c08), is set. Mainline U-Boot sets it; the Chumby 8's U-Boot
+2009 does not, so the kernel stopped with "unrecognized/unsupported
+processor variant (0x41159265)". Marvell's 2.6.28 kernel matched this ID
+under CONFIG_CPU_MOHAWK_OLD_ID.
+
+Match it exactly in the Mohawk proc_info table, in the decompressor's
+cache table (as the PXA168 entry, not the generic ARMv5TE one), in
+cpu_is_xscale_family() (iWMMXt) and in the Tauros2 L2 driver. The last
+one matters most: that bootloader leaves the L2 enabled, and without
+outer cache maintenance DMA reads from the SD card came back stale
+("ext4_check_descriptors: Block bitmap for group 1 not in group").
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/boot/compressed/head.S |  6 ++++++
+ arch/arm/include/asm/cputype.h  |  4 ++++
+ arch/arm/mm/cache-tauros2.c     |  3 ++-
+ arch/arm/mm/proc-mohawk.S       | 31 +++++++++++++++++++++++++++++++
+ 4 files changed, 43 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm/boot/compressed/head.S b/arch/arm/boot/compressed/head.S
+index 9f406e9c0..4a69e03a5 100644
+--- a/arch/arm/boot/compressed/head.S
++++ b/arch/arm/boot/compressed/head.S
+@@ -1069,6 +1069,12 @@ proc_types:
+ 		W(b)	__armv4_mmu_cache_off
+ 		W(b)	__armv5tej_mmu_cache_flush
+ 
++		.word	0x41159260		@ PXA168, ARM926-compatible ID
++		.word	0xfffffff0
++		W(b)	__armv4_mmu_cache_on
++		W(b)	__armv4_mmu_cache_off
++		W(b)	__armv5tej_mmu_cache_flush
++
+ 		.word	0x56050000		@ Feroceon
+ 		.word	0xff0f0000
+ 		W(b)	__armv4_mmu_cache_on
+diff --git a/arch/arm/include/asm/cputype.h b/arch/arm/include/asm/cputype.h
+index 0163c3e78..0a0c9e104 100644
+--- a/arch/arm/include/asm/cputype.h
++++ b/arch/arm/include/asm/cputype.h
+@@ -304,6 +304,10 @@ static inline int cpu_is_xscale_family(void)
+ 		return 1;
+ 	}
+ 
++	/* Mohawk with its ARM926-compatible ID (see proc-mohawk.S) */
++	if ((read_cpuid_id() & 0xfffffff0) == 0x41159260)
++		return 1;
++
+ 	return 0;
+ }
+ #endif
+diff --git a/arch/arm/mm/cache-tauros2.c b/arch/arm/mm/cache-tauros2.c
+index bfe166cca..d0cf88265 100644
+--- a/arch/arm/mm/cache-tauros2.c
++++ b/arch/arm/mm/cache-tauros2.c
+@@ -209,7 +209,8 @@ static void __init tauros2_internal_init(unsigned int features)
+ 	enable_extra_feature(features);
+ 
+ #ifdef CONFIG_CPU_32v5
+-	if ((processor_id & 0xff0f0000) == 0x56050000) {
++	if ((processor_id & 0xff0f0000) == 0x56050000 ||
++	    (processor_id & 0xfffffff0) == 0x41159260) {	/* Mohawk, ARM926 ID */
+ 		u32 feat;
+ 
+ 		/*
+diff --git a/arch/arm/mm/proc-mohawk.S b/arch/arm/mm/proc-mohawk.S
+index 4669c63e3..c37e99c72 100644
+--- a/arch/arm/mm/proc-mohawk.S
++++ b/arch/arm/mm/proc-mohawk.S
+@@ -450,3 +450,34 @@ __88sv331x_proc_info:
+ 	.long	v4wb_user_fns
+ 	.long	mohawk_cache_fns
+ 	.size	__88sv331x_proc_info, . - __88sv331x_proc_info
++
++/*
++ * Until SEL_MRVL_ID (bit 8 of the CIU CPU_CONF register, 0xd4282c08) is set,
++ * the PXA168's Mohawk core reports an ARM926-compatible ID, 0x4115926x.
++ * Bootloaders that leave it clear (the Chumby 8's U-Boot 2009, for one) need
++ * this entry; Marvell's 2.6.28 kernel had it as CONFIG_CPU_MOHAWK_OLD_ID.
++ */
++	.type	__88sv331x_old_id_proc_info,#object
++__88sv331x_old_id_proc_info:
++	.long	0x41159260			@ Mohawk, ARM926-compatible ID
++	.long	0xfffffff0
++	.long   PMD_TYPE_SECT | \
++		PMD_SECT_BUFFERABLE | \
++		PMD_SECT_CACHEABLE | \
++		PMD_BIT4 | \
++		PMD_SECT_AP_WRITE | \
++		PMD_SECT_AP_READ
++	.long   PMD_TYPE_SECT | \
++		PMD_BIT4 | \
++		PMD_SECT_AP_WRITE | \
++		PMD_SECT_AP_READ
++	initfn	__mohawk_setup, __88sv331x_old_id_proc_info
++	.long	cpu_arch_name
++	.long	cpu_elf_name
++	.long	HWCAP_SWP|HWCAP_HALF|HWCAP_THUMB|HWCAP_FAST_MULT|HWCAP_EDSP
++	.long	cpu_mohawk_name
++	.long	mohawk_processor_functions
++	.long	v4wbi_tlb_fns
++	.long	v4wb_user_fns
++	.long	mohawk_cache_fns
++	.size	__88sv331x_old_id_proc_info, . - __88sv331x_old_id_proc_info

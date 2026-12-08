@@ -1,0 +1,9 @@
+config BR2_PACKAGE_CHUMBY_OBM
+	bool "chumby-obm"
+	depends on BR2_arm
+	help
+	  The Chumby 8's first-stage boot loader (Marvell TIM/OBM), a
+	  binary from Chumby's public meta-chumby repository. The PXA168
+	  boot ROM loads it from the start of the SD card; it loads U-Boot.
+
+	  https://github.com/sutajiokousagi/meta-chumby

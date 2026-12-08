@@ -1,0 +1,221 @@
+# Silvermoon: generic Linux for the Chumby 8
+
+A small, ordinary Linux distribution for the **Chumby 8** (codename
+Silvermoon, Marvell PXA168), built with [Buildroot](https://buildroot.org).
+It runs a Linux 6.18 LTS kernel and a plain userland (glibc, BusyBox, udev),
+not the Chumby software. Everything shows up under the usual `/dev` names
+and works with the usual tools.
+
+> **Status: early.** Built and tested on one unit. Reports and fixes are welcome.
+
+## What works
+
+| Hardware | Linux interface | Tools |
+|---|---|---|
+| 800×600 LCD (AUO A080SN01) | DRM `/dev/dri/card0`, fbdev `/dev/fb0`, text console on `tty1` | `modetest`, `fbset`, Xorg `modesetting` |
+| Backlight | `/sys/class/backlight/backlight` | `echo 0..10 > brightness` |
+| Resistive touchscreen | evdev, "Chumby 8 touchscreen" | `evtest`, tslib, libinput |
+| Top button (GPIO 89) | evdev "gpio-keys", key `KEY_PROG1` | `evtest`; `XF86Launch1` in X |
+| Speaker, headphones, microphone (WM8961) | ALSA card "Chumby Speaker" | `aplay`, `amixer`, `alsamixer` |
+| Wi-Fi (Marvell SD8686) | `wlan0` (libertas_sdio, nl80211) | `wpa_supplicant`, `iw`, `wifi-setup` |
+| 2 × USB-A host ports | USB 2.0 EHCI | `lsusb` |
+| USB keyboards, mice | evdev / HID | |
+| USB drives | `/dev/sdX`, mounted at `/media/<label>` | |
+| USB Ethernet adapters | `eth0`… (AX88179, RTL8152/8153, ASIX, SMSC, CDC…) | `ip`, `ethtool` |
+| SD/MMC, xD, Memory Stick, CF slots | internal USB card reader, `/dev/sdX`, mounted at `/media/<label>` | `cardslotd` |
+| Serial console | `ttyS0`, 115200 8N1 | |
+| Reboot | `reboot` (power cycle through the board's cryptoprocessor) | |
+
+## Images
+
+| defconfig | What you get |
+|---|---|
+| `silvermoon_defconfig` | Text console on the display and the serial port. Wi-Fi, ssh, USB, audio. |
+| `silvermoon_x11_jwm_defconfig` | The same, plus X11 with **JWM**, xterm, the NetSurf web browser and an on-screen keyboard. Start it with `startx`. |
+| `silvermoon_x11_icewm_defconfig` | The same with **IceWM** instead of JWM. |
+
+You can pick packages yourself with `make menuconfig`. The Chumby-specific
+options are under *External options → Silvermoon (Chumby 8)*.
+
+## Building
+
+You need a Linux PC with
+[Buildroot's usual requirements](https://buildroot.org/downloads/manual/manual.html#requirement)
+(gcc, make, perl, python3, rsync, bc, cpio, unzip, file, wget…) and about
+15 GB of free disk space. A first build takes from 30 minutes to a few hours.
+
+```sh
+git clone https://github.com/chumby/silvermoon-generic.git
+git clone -b 2026.02.3 https://gitlab.com/buildroot.org/buildroot.git
+cd buildroot
+make BR2_EXTERNAL=../silvermoon-generic O=../output silvermoon_x11_jwm_defconfig
+make -C ../output
+```
+
+This is tested with Buildroot **2026.02.3**. Use `silvermoon_defconfig`
+for the console-only image.
+
+The result is `output/images/sdcard.img` (and `sdcard.img.gz`): a complete
+card image with the boot loaders, the kernel and the root filesystem.
+
+## Installing on your Chumby 8
+
+The Chumby 8 boots from the microSD card inside it. There is no flash memory
+on the board: everything, including the first-stage boot loader, comes from
+that card.
+
+**Use a new card (1 GB or larger), and keep your original Chumby card.**
+Writing the image replaces the whole card. To go back to the Chumby
+software, put the original card back in.
+
+1. Write the image to the card. On Linux (replace `/dev/sdX` with your card
+   reader; check it with `lsblk` first, because `dd` overwrites whatever
+   you point it at):
+
+   ```sh
+   sudo dd if=output/images/sdcard.img of=/dev/sdX bs=4M conv=fsync status=progress
+   ```
+
+   On Windows or macOS, use a card-writing tool such as balenaEtcher or
+   Raspberry Pi Imager ("use custom image") with `sdcard.img` or
+   `sdcard.img.gz`.
+
+2. Put the card in the Chumby 8 and power it on. The splash screen shows,
+   then the boot messages, then a login prompt on the display. Log in as
+   **root**, which has no password.
+
+3. On the first boot the root partition grows to fill the card.
+
+### Serial console (optional)
+
+The board has a 3.3 V serial console (`ttyS0`, 115200 8N1). You see the
+boot loader and kernel messages there and can log in. Wi-Fi and a USB
+keyboard are enough for everything else.
+
+## First steps
+
+```sh
+passwd                                  # set a root password (needed for ssh)
+wifi-setup "MyNetwork" "my password"    # join a Wi-Fi network
+ip addr                                 # see your IP address
+```
+
+Wi-Fi networks are kept in `/etc/wpa_supplicant.conf`. A USB Ethernet adapter
+gets an address by DHCP as soon as it is plugged in. You can then log in
+over the network with `ssh root@<address>` (Dropbear).
+
+The clock is UTC and is set by `ntpd` once the network is up. Change the
+time zone by linking `/etc/localtime` to a file in `/usr/share/zoneinfo`.
+
+### X11 (the x11 images)
+
+```sh
+startx
+```
+
+This starts JWM or IceWM. The taskbar is at the bottom; **Kbd** (JWM) or the
+keyboard icon (IceWM) shows and hides the on-screen keyboard
+(`matchbox-keyboard`). A USB mouse and keyboard work at the same time as the
+touchscreen. The top button sends `XF86Launch1`: in JWM it opens the menu,
+in IceWM it toggles the keyboard.
+
+To start X at boot instead of the console, set `XSESSION_AUTOSTART=yes` in
+`/etc/default/xsession`.
+
+**Touchscreen calibration.** The image comes with a calibration that fits
+most units. To make your own, leave X, then on the console run:
+
+```sh
+ts-calibrate-x
+```
+
+Touch the five crosshairs. The new calibration is written to
+`/etc/X11/xorg.conf.d/40-touchscreen.conf` and takes effect the next time
+you start X.
+
+### Media cards and USB drives
+
+Drives and cards are mounted at `/media/<label>` (`/media/sda1` when there is
+no label). FAT, exFAT and NTFS can be read and written by every user. To turn
+automounting off, delete `/etc/udev/rules.d/90-silvermoon-automount.rules`.
+
+The four card slots sit on one internal USB card reader. The reader only
+notices a card while it powers up, so `cardslotd` watches the slots'
+card-detect lines and power-cycles the reader when a card goes in. The
+slots in use are listed in `/run/cardslots`.
+
+### Memory
+
+The Chumby 8 has 128 MB of RAM. The images enable a compressed swap in RAM
+(zram, 32 MB). For more room, add a swap file: `mkswapfile 256` makes a
+256 MB `/swapfile`, which is enabled at every boot. Settings are in
+`/etc/default/swap` (`ZRAM=no` turns zram off).
+
+### Top button
+
+The button is an ordinary input key, `KEY_PROG1` on the `gpio-keys` device.
+Watch it with `evtest`, or use it in your own programs through
+`/dev/input/by-path/platform-gpio-keys-event`.
+
+### Audio
+
+```sh
+speaker-test -c 2 -t wav
+alsamixer
+```
+
+Plugging in headphones switches from the speaker to the headphones.
+
+## How it boots
+
+```
+PXA168 boot ROM → Marvell OBM (raw, card byte 2048) → U-Boot (+64 KiB)
+  → /boot/uImage + /boot/pxa168-chumby8.dtb from partition 2 → Linux
+```
+
+- **OBM** is Chumby's first-stage boot loader. The build downloads it from
+  Chumby's public [meta-chumby](https://github.com/sutajiokousagi/meta-chumby)
+  repository.
+- **U-Boot** is [Doug Brown's port](https://github.com/dougg3/u-boot)
+  (2021.10, branch `chumby8`), built from source. It sets up the clocks the
+  kernel needs and shows `/boot/logo_silvermoon_chumby_normal.bmp`.
+- U-Boot reads its settings from `/boot/uboot.env`. That file comes from
+  [`board/silvermoon/uboot-env.txt`](board/silvermoon/uboot-env.txt) and
+  holds the kernel command line. You can change it on the device with
+  `fw_setenv`, or edit the text file and rebuild.
+
+## Repository layout
+
+```
+configs/                       defconfigs (x11 ones generated: tools/gen-defconfigs.sh)
+board/silvermoon/
+  linux/                       kernel config, fragment and patches (see its README)
+  rootfs-overlay/              init scripts, udev rules, network setup, tools
+  genimage.cfg                 SD card layout
+  uboot-env.txt                U-Boot environment
+  post-build.sh, post-image.sh
+package/
+  chumby-obm/                  first-stage boot loader binary
+  jwm/, icewm/                 window managers
+  silvermoon-x11/              X session: driver, touchscreen, keyboard, WM configs
+```
+
+## Credits
+
+- **Doug Brown** brought the PXA168 and the Chumby 8 to mainline Linux and
+  U-Boot: display, audio, touchscreen, SPI, DMA, pin control, the reboot
+  driver, his U-Boot port and the original Chumby 8 Buildroot setup. See his
+  [blog series](https://www.downtowndougbrown.com/category/chumby-8-kernel/)
+  and [GitHub](https://github.com/dougg3). This project builds on his work.
+  The default touchscreen calibration and the card-reader approach also come
+  from him.
+- Chumby Industries made the hardware. The first-stage boot loader is
+  Chumby's binary from meta-chumby.
+- Buildroot, Linux, U-Boot, JWM, IceWM, NetSurf and the other packages
+  belong to their authors.
+
+## License
+
+GPL-2.0 (see [LICENSE](LICENSE)), like Buildroot. Each package that is built
+keeps its own license. `make legal-info` lists them all.
+The kernel patches are GPL-2.0, as the kernel is.

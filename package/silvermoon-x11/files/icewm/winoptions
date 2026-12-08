@@ -1,0 +1,5 @@
+matchbox-keyboard.doNotFocus: 1
+matchbox-keyboard.dTitleBar: 0
+matchbox-keyboard.layer: OnTop
+matchbox-keyboard.allWorkspaces: 1
+matchbox-keyboard.ignoreTaskBar: 1

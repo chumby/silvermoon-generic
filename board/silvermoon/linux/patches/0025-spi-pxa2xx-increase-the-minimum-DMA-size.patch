@@ -1,0 +1,25 @@
+From cbea69f974de0c57429d71826cb8357a54905a5d Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Wed, 10 Aug 2022 15:31:43 -0700
+Subject: [PATCH 25/50] spi-pxa2xx: increase the minimum DMA size
+
+The minimum DMA size is currently set to 1 byte. The overhead in setting
+up DMA isn't worth it for 1 byte, so increase it to something where DMA
+would start to make sense.
+---
+ drivers/spi/spi-pxa2xx-platform.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/spi/spi-pxa2xx-platform.c b/drivers/spi/spi-pxa2xx-platform.c
+index 76f95f0ff..c9574e8ea 100644
+--- a/drivers/spi/spi-pxa2xx-platform.c
++++ b/drivers/spi/spi-pxa2xx-platform.c
+@@ -125,7 +125,7 @@ pxa2xx_spi_init_pdata(struct platform_device *pdev)
+ 	pdata->num_chipselect = num_cs;
+ 	pdata->is_target = device_property_read_bool(dev, "spi-slave");
+ 	pdata->enable_dma = true;
+-	pdata->dma_burst_size = 1;
++	pdata->dma_burst_size = 8;
+ 
+ 	/* If SSP has been already enumerated, use it */
+ 	if (ssp)

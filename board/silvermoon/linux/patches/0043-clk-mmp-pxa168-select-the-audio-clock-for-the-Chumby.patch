@@ -1,0 +1,61 @@
+From 2a588c8e908a66afe8f6774bfc18fc47ccc58e4c Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Sat, 5 Dec 2026 13:01:57 -0800
+Subject: [PATCH 43/50] clk: mmp: pxa168: select the audio clock for the Chumby
+ 8 audio SSP
+
+The PXA168 SSP audio DAI derives MCLK/bit clock from the MPMU audio
+clock dividers (ASYSDR/ASSPDR), which reach SSP1 only through APBC
+function clock select 4 -- an input the ssp mux does not describe. Doug's
+Chumby 8 U-Boot selects it; the stock Chumby 8 U-Boot leaves the reset
+default (pll1_96, 6.5 MHz) and all audio plays far too fast and high
+(boot animation sound distorted; a 440 Hz test tone sounded clearly
+higher until APBC_SSP0 was switched from 0x03 to 0x43).
+
+On the Chumby 8, select it at clock init if the boot loader did not.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/clk/mmp/clk-of-pxa168.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/drivers/clk/mmp/clk-of-pxa168.c b/drivers/clk/mmp/clk-of-pxa168.c
+index f6514fd7c..9976f391a 100644
+--- a/drivers/clk/mmp/clk-of-pxa168.c
++++ b/drivers/clk/mmp/clk-of-pxa168.c
+@@ -220,12 +220,35 @@ static void pxa168_pwm_pair_init(void __iomem *apbc, u32 first, u32 second)
+ 	writel(0, apbc + second);
+ }
+ 
++/*
++ * The PXA168 SSP audio DAI generates MCLK from the MPMU audio clock dividers
++ * (ASYSDR/ASSPDR), which reach the SSP only through function clock select 4,
++ * an input the ssp mux below does not describe. Doug Brown's Chumby 8 U-Boot
++ * selects it for SSP1 (APBC_SSP0); the stock Chumby 8 U-Boot leaves the reset
++ * default (6.5 MHz), so audio plays far too fast. Select it here if needed.
++ */
++#define APBC_FNCLKSEL_MASK	(7 << 4)
++#define APBC_FNCLKSEL_AUDIO	(4 << 4)
++
++static void pxa168_audio_ssp_init(void __iomem *apbc)
++{
++	u32 v;
++
++	if (!of_machine_is_compatible("chumby,chumby8"))
++		return;
++	v = readl(apbc + APBC_SSP0);
++	if ((v & APBC_FNCLKSEL_MASK) == APBC_FNCLKSEL_AUDIO)
++		return;
++	writel((v & ~APBC_FNCLKSEL_MASK) | APBC_FNCLKSEL_AUDIO, apbc + APBC_SSP0);
++}
++
+ static void pxa168_apb_periph_clk_init(struct pxa168_clk_unit *pxa_unit)
+ {
+ 	struct mmp_clk_unit *unit = &pxa_unit->unit;
+ 
+ 	pxa168_pwm_pair_init(pxa_unit->apbc_base, APBC_PWM0, APBC_PWM1);
+ 	pxa168_pwm_pair_init(pxa_unit->apbc_base, APBC_PWM2, APBC_PWM3);
++	pxa168_audio_ssp_init(pxa_unit->apbc_base);
+ 
+ 	mmp_register_mux_clks(unit, apbc_mux_clks, pxa_unit->apbc_base,
+ 				ARRAY_SIZE(apbc_mux_clks));

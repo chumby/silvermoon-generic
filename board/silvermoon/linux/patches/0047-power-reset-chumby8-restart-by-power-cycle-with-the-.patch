@@ -1,0 +1,203 @@
+From 9a664c64fd74127dfb76a451e134cd92c32b3e83 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Sat, 5 Dec 2026 20:17:09 -0800
+Subject: [PATCH 47/50] power: reset: chumby8: restart by power cycle, with the
+ stock protocol
+
+Restart sent "RSET", which makes the coprocessor hold the SoC in reset.
+With some SD cards (e.g. the 1.88 GiB "asdfg" card) the board then never
+boots again: nothing on the serial console, power cycle needed. The SD card
+keeps its power and state across that reset.
+
+Do what the stock firmware's shutdown script did ("cpi.sh -s -a 6"): set
+the coprocessor's wake alarm, then have it power the board down, which is
+a real power cycle. Fall back to "RSET" if the alarm is not acknowledged.
+
+Also follow the stock cpi protocol: wake the coprocessor with '!' until it
+answers '?', send "!!!!", the command and a CR, and pause 10 ms after every
+byte (the stock code warns that faster writes can wedge the coprocessor).
+
+Tested from userspace with the same sequence: ALRM 6 s is acknowledged
+("ASET"), DOWN powers the board off and it boots again by itself.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/power/reset/chumby8-reboot.c | 130 +++++++++++++++++++--------
+ 1 file changed, 95 insertions(+), 35 deletions(-)
+
+diff --git a/drivers/power/reset/chumby8-reboot.c b/drivers/power/reset/chumby8-reboot.c
+index 8ba7e4a50..6badca4ab 100644
+--- a/drivers/power/reset/chumby8-reboot.c
++++ b/drivers/power/reset/chumby8-reboot.c
+@@ -5,7 +5,7 @@
+ #include <linux/reboot.h>
+ #include <linux/reset.h>
+ #include <uapi/linux/serial_reg.h>
+-#include <asm/delay.h>
++#include <linux/delay.h>
+ 
+ static struct chumby8_rebootcon {
+ 	struct clk *clk;
+@@ -48,25 +48,72 @@ static int chumby8_coproc_getc(void)
+ 	return c;
+ }
+ 
+-static void chumby8_write_coproc_data(const char *cmd, int ch_delay)
++/*
++ * The protocol of the stock firmware's cpi tool: send '!' until the
++ * coprocessor answers '?', then "!!!!" and a 4-letter command, any argument
++ * (base64, newline-terminated) and a CR. Every byte is followed by a 10 ms
++ * pause; the stock code notes that writing faster can wedge the coprocessor
++ * until the next power cycle.
++ */
++static void chumby8_coproc_puts(const char *s)
+ {
+-	while (*cmd)
+-	{
+-		udelay(ch_delay);
+-		chumby8_coproc_putc(*cmd++);
++	while (*s) {
++		chumby8_coproc_putc(*s++);
++		mdelay(10);
++	}
++}
++
++static bool chumby8_coproc_wakeup(void)
++{
++	int i, j;
++
++	/* Flush UART */
++	for (i = 0; i < 256 && chumby8_coproc_getc() >= 0; i++)
++		;
++
++	for (i = 0; i < 20; i++) {
++		chumby8_coproc_putc('!');
++		for (j = 0; j < 200; j++) {	/* 20 ms */
++			if (chumby8_coproc_getc() == '?')
++				return true;
++			udelay(100);
++		}
++	}
++	return false;
++}
++
++/* Wait up to 200 ms for the 4-byte acknowledgement @ack */
++static bool chumby8_coproc_ack(const char *ack)
++{
++	int got = 0, t, c;
++
++	for (t = 0; t < 2000 && got < 4; t++) {
++		c = chumby8_coproc_getc();
++		if (c < 0) {
++			udelay(100);
++			continue;
++		}
++		if (c == ack[got])
++			got++;
++		else
++			got = (c == ack[0]);
+ 	}
++	return got == 4;
+ }
+ 
+-static void chumby8_send_coproc_command(const char *cmd)
++static void chumby8_coproc_setup(void)
+ {
+-	int i, j, k;
+-	int q_found;
+ 	int clk_rate;
+ 	u16 divisor;
+ 
+-	/* Disable UART interrupts and FIFOs */
++	/*
++	 * No interrupts; FIFOs on, so that a reply (e.g. "ASET") is kept
++	 * while the next byte is paced out: without them the receive register
++	 * holds one byte and the rest of the reply is lost.
++	 */
+ 	chumby8_coproc_serial_out(UART_IER, UART_IER_UUE);
+-	chumby8_coproc_serial_out(UART_FCR, 0);
++	chumby8_coproc_serial_out(UART_FCR, UART_FCR_ENABLE_FIFO |
++				  UART_FCR_CLEAR_RCVR | UART_FCR_CLEAR_XMIT);
+ 
+ 	/* Ensure UART is set for 115200, 8N1 */
+ 	clk_rate = clk_get_rate(c8_poweroff.clk);
+@@ -75,42 +122,55 @@ static void chumby8_send_coproc_command(const char *cmd)
+ 	chumby8_coproc_serial_out(UART_DLL, divisor & 0xFF);
+ 	chumby8_coproc_serial_out(UART_DLM, divisor >> 8);
+ 	chumby8_coproc_serial_out(UART_LCR, UART_LCR_WLEN8);
++}
+ 
+-	/* Try several times, in case command is lost */
+-	for (i = 0; i < 8; i++) {
+-		/* Flush UART */
+-		for (j = 0; j < 256 && chumby8_coproc_getc() >= 0; j++)
+-			;
+-
+-		/* Send "!!!!", listen for '?' */
+-		q_found = 0;
+-		for (j = 0; j < 4 && !q_found; j++) {
+-			chumby8_write_coproc_data("!!!!", 0);
+-			for (k = 0; k < 10 && !q_found; k++) {
+-				/* If we read a ?, we're good to go */
+-				if (chumby8_coproc_getc() == '?') {
+-					q_found = 1;
+-					break;
+-				}
+-				udelay(300);
+-			}
+-		}
+-
+-		/* Now send the actual command */
+-		chumby8_write_coproc_data(cmd, 1000);
++/*
++ * Send @cmd (4 letters) with optional @arg; with @ack, retry until the
++ * coprocessor acknowledges. Returns true when sent (and acknowledged).
++ */
++static bool chumby8_coproc_command(const char *cmd, const char *arg,
++				   const char *ack)
++{
++	int i;
++
++	for (i = 0; i < 4; i++) {
++		if (!chumby8_coproc_wakeup())
++			continue;
++		chumby8_coproc_puts("!!!!");
++		chumby8_coproc_puts(cmd);
++		if (arg)
++			chumby8_coproc_puts(arg);
++		chumby8_coproc_puts("\r");
++		if (!ack || chumby8_coproc_ack(ack))
++			return true;
+ 	}
++	return false;
+ }
+ 
++/*
++ * Restart the way the stock firmware did (shutdown: "cpi.sh -s -a 6"):
++ * set the coprocessor's wake alarm, then have it power the board down. A
++ * real power cycle also resets the SD card; after "RSET", which only holds
++ * the SoC in reset, some cards leave the boot ROM unable to boot.
++ */
+ static int chumby8_reset(struct notifier_block *this, unsigned long mode,
+ 			 void *cmd)
+ {
+-	chumby8_send_coproc_command("RSET\n\r");
++	chumby8_coproc_setup();
++	/* alarm in 5 s: base64 of the little-endian u32 5, newline-terminated */
++	if (chumby8_coproc_command("ALRM", "BQAAAA==\n", "ASET"))
++		chumby8_coproc_command("DOWN", NULL, NULL);
++	else
++		chumby8_coproc_command("RSET", NULL, NULL);
++	mdelay(1000);
+ 	return NOTIFY_DONE;
+ }
+ 
+ static void chumby8_poweroff(void)
+ {
+-	chumby8_send_coproc_command("DOWN\n\r");
++	chumby8_coproc_setup();
++	chumby8_coproc_command("DOWN", NULL, NULL);
++	mdelay(1000);
+ }
+ 
+ static int chumby8_reboot_probe(struct platform_device *pdev)

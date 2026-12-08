@@ -1,0 +1,6 @@
+menu "Silvermoon (Chumby 8)"
+	source "$BR2_EXTERNAL_SILVERMOON_PATH/package/chumby-obm/Config.in"
+	source "$BR2_EXTERNAL_SILVERMOON_PATH/package/jwm/Config.in"
+	source "$BR2_EXTERNAL_SILVERMOON_PATH/package/icewm/Config.in"
+	source "$BR2_EXTERNAL_SILVERMOON_PATH/package/silvermoon-x11/Config.in"
+endmenu

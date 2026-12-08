@@ -1,0 +1,10 @@
+# U-Boot environment for Doug Brown's Chumby 8 U-Boot, stored as
+# /boot/uboot.env on the root partition (mkenvimage, 128 KiB). Without this
+# file U-Boot uses its built-in default, which boots the same files.
+baudrate=115200
+bootdelay=1
+bootargs=console=ttyS0,115200 console=tty1 rw rootwait root=/dev/mmcblk0p2 fbcon=nodefer
+getfdt=ext4load mmc 0:2 0x2000000 /boot/pxa168-chumby8.dtb
+getkernel=ext4load mmc 0:2 0x1000000 /boot/uImage
+showsplash=ext4load mmc 0:2 0x1000000 /boot/logo_silvermoon_chumby_normal.bmp ; bmp display 0x1000000 ; cp.b 0x07e00000 0x06E00000 0x1D4C00 ; mw.l 0xD420B0F4 0x06E00000
+bootcmd=run showsplash ; run getkernel ; run getfdt ; bootm 0x1000000 - 0x2000000

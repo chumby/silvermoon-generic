@@ -1,0 +1,65 @@
+From dddd333a9f7e13afc5498692ff34e144fdfae374 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Mon, 4 Jul 2022 16:01:02 -0700
+Subject: [PATCH 07/50] spi-pxa2xx: add support for PXA168
+
+The PXA168 SSP controller works with the existing logic, but it doesn't
+have the ability to divide the clock.
+---
+ drivers/spi/spi-pxa2xx-platform.c |  1 +
+ drivers/spi/spi-pxa2xx.c          | 15 +++++++++++++--
+ 2 files changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/spi/spi-pxa2xx-platform.c b/drivers/spi/spi-pxa2xx-platform.c
+index 45e159e75..76f95f0ff 100644
+--- a/drivers/spi/spi-pxa2xx-platform.c
++++ b/drivers/spi/spi-pxa2xx-platform.c
+@@ -195,6 +195,7 @@ MODULE_DEVICE_TABLE(acpi, pxa2xx_spi_acpi_match);
+ 
+ static const struct of_device_id pxa2xx_spi_of_match[] = {
+ 	{ .compatible = "marvell,mmp2-ssp", .data = (void *)MMP2_SSP },
++	{ .compatible = "marvell,pxa168-ssp", .data = (void *)PXA168_SSP },
+ 	{}
+ };
+ MODULE_DEVICE_TABLE(of, pxa2xx_spi_of_match);
+diff --git a/drivers/spi/spi-pxa2xx.c b/drivers/spi/spi-pxa2xx.c
+index ec7117a94..356ba0e7c 100644
+--- a/drivers/spi/spi-pxa2xx.c
++++ b/drivers/spi/spi-pxa2xx.c
+@@ -199,6 +199,11 @@ static bool is_mmp2_ssp(const struct driver_data *drv_data)
+ 	return drv_data->ssp_type == MMP2_SSP;
+ }
+ 
++static bool is_pxa168_ssp(const struct driver_data *drv_data)
++{
++	return drv_data->ssp_type == PXA168_SSP;
++}
++
+ static bool is_mrfld_ssp(const struct driver_data *drv_data)
+ {
+ 	return drv_data->ssp_type == MRFLD_SSP;
+@@ -913,6 +918,10 @@ static unsigned int pxa2xx_ssp_get_clk_div(struct driver_data *drv_data,
+ 	case QUARK_X1000_SSP:
+ 		clk_div = quark_x1000_get_clk_div(rate, &chip->dds_rate);
+ 		break;
++	case PXA168_SSP:
++		/* PXA168 doesn't have a clock divider; you're stuck with what you've got */
++		clk_div = 0;
++		break;
+ 	default:
+ 		clk_div = ssp_get_clk_div(drv_data, rate);
+ 		break;
+@@ -1362,9 +1371,11 @@ int pxa2xx_spi_probe(struct device *dev, struct ssp_device *ssp,
+ 	controller->max_speed_hz = clk_get_rate(ssp->clk);
+ 	/*
+ 	 * Set minimum speed for all other platforms than Intel Quark which is
+-	 * able do under 1 Hz transfers.
++	 * able do under 1 Hz transfers. PXA168 doesn't have a divider.
+ 	 */
+-	if (!pxa25x_ssp_comp(drv_data))
++	if (is_pxa168_ssp(drv_data))
++		controller->min_speed_hz = controller->max_speed_hz;
++	else if (!pxa25x_ssp_comp(drv_data))
+ 		controller->min_speed_hz =
+ 			DIV_ROUND_UP(controller->max_speed_hz, 4096);
+ 	else if (!is_quark_x1000_ssp(drv_data))

@@ -1,0 +1,71 @@
+From e5bf2ec7647dd4318ec019f94bbce97ae244153d Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Tue, 30 Aug 2022 21:25:56 -0700
+Subject: [PATCH 28/50] clk: mmp: pxa168: add basic clock for GC300 GPU
+
+This clock provides the correct parent rate info, but doesn't actually
+control any bits in the register. The power-on sequence for the GC300 is
+complex, and I'm currently handling it in u-boot instead.
+---
+ drivers/clk/mmp/clk-of-pxa168.c            | 7 +++++++
+ include/dt-bindings/clock/marvell,pxa168.h | 2 ++
+ 2 files changed, 9 insertions(+)
+
+diff --git a/drivers/clk/mmp/clk-of-pxa168.c b/drivers/clk/mmp/clk-of-pxa168.c
+index 93bc6fd35..65e23083b 100644
+--- a/drivers/clk/mmp/clk-of-pxa168.c
++++ b/drivers/clk/mmp/clk-of-pxa168.c
+@@ -75,6 +75,7 @@ static struct mmp_param_fixed_rate_clk fixed_rate_clks[] = {
+ 	{PXA168_CLK_CLK32, "clk32", NULL, 0, 32768},
+ 	{PXA168_CLK_VCTCXO, "vctcxo", NULL, 0, 26000000},
+ 	{PXA168_CLK_PLL1, "pll1", NULL, 0, 624000000},
++	{PXA168_CLK_PLL2, "pll2", NULL, 0, 797000000},
+ 	{PXA168_CLK_USB_PLL, "usb_pll", NULL, 0, 480000000},
+ };
+ 
+@@ -229,6 +230,9 @@ static DEFINE_SPINLOCK(ccic0_lock);
+ static const char * const ccic_parent_names[] = {"pll1_4", "pll1_8"};
+ static const char * const ccic_phy_parent_names[] = {"pll1_6", "pll1_12"};
+ 
++static DEFINE_SPINLOCK(gc300_lock);
++static const char * const gc300_parent_names[] = {"pll1_4", "pll1_2", "pll2", "pll1"};
++
+ static struct mmp_param_mux_clk apmu_mux_clks[] = {
+ 	{0, "dfc_mux", dfc_parent_names, ARRAY_SIZE(dfc_parent_names), CLK_SET_RATE_PARENT, APMU_DFC, 6, 1, 0, &dfc_lock},
+ 	{0, "sdh0_mux", sdh_parent_names, ARRAY_SIZE(sdh_parent_names), CLK_SET_RATE_PARENT, APMU_SDH0, 6, 2, 0, &sdh0_lock},
+@@ -238,6 +242,7 @@ static struct mmp_param_mux_clk apmu_mux_clks[] = {
+ 	{0, "disp0_mux", disp_parent_names, ARRAY_SIZE(disp_parent_names), CLK_SET_RATE_PARENT, APMU_DISP0, 6, 1, 0, &disp0_lock},
+ 	{0, "ccic0_mux", ccic_parent_names, ARRAY_SIZE(ccic_parent_names), CLK_SET_RATE_PARENT, APMU_CCIC0, 6, 1, 0, &ccic0_lock},
+ 	{0, "ccic0_phy_mux", ccic_phy_parent_names, ARRAY_SIZE(ccic_phy_parent_names), CLK_SET_RATE_PARENT, APMU_CCIC0, 7, 1, 0, &ccic0_lock},
++	{0, "gc300_mux", gc300_parent_names, ARRAY_SIZE(gc300_parent_names), CLK_SET_RATE_PARENT, APMU_GC, 6, 2, 0, &gc300_lock},
+ };
+ 
+ static struct mmp_param_div_clk apmu_div_clks[] = {
+@@ -259,6 +264,8 @@ static struct mmp_param_gate_clk apmu_gate_clks[] = {
+ 	{PXA168_CLK_CCIC0, "ccic0_clk", "ccic0_mux", CLK_SET_RATE_PARENT, APMU_CCIC0, 0x1b, 0x1b, 0x0, 0, &ccic0_lock},
+ 	{PXA168_CLK_CCIC0_PHY, "ccic0_phy_clk", "ccic0_phy_mux", CLK_SET_RATE_PARENT, APMU_CCIC0, 0x24, 0x24, 0x0, 0, &ccic0_lock},
+ 	{PXA168_CLK_CCIC0_SPHY, "ccic0_sphy_clk", "ccic0_sphy_div", CLK_SET_RATE_PARENT, APMU_CCIC0, 0x300, 0x300, 0x0, 0, &ccic0_lock},
++	/* This is a dummy clock. The GC300 is picky about powerup; u-boot handles it. */
++	{PXA168_CLK_GC_CORE, "gc300_clk", "gc300_mux", CLK_SET_RATE_PARENT, APMU_GC, 0x0, 0x0, 0x0, 0, &gc300_lock},
+ };
+ 
+ static void pxa168_axi_periph_clk_init(struct pxa168_clk_unit *pxa_unit)
+diff --git a/include/dt-bindings/clock/marvell,pxa168.h b/include/dt-bindings/clock/marvell,pxa168.h
+index d1bb59187..48201b895 100644
+--- a/include/dt-bindings/clock/marvell,pxa168.h
++++ b/include/dt-bindings/clock/marvell,pxa168.h
+@@ -6,6 +6,7 @@
+ #define PXA168_CLK_CLK32		1
+ #define PXA168_CLK_VCTCXO		2
+ #define PXA168_CLK_PLL1			3
++#define PXA168_CLK_PLL2			4
+ #define PXA168_CLK_PLL1_2		8
+ #define PXA168_CLK_PLL1_4		9
+ #define PXA168_CLK_PLL1_8		10
+@@ -62,5 +63,6 @@
+ #define PXA168_CLK_SDH3			110
+ #define PXA168_CLK_SDH01_AXI		111
+ #define PXA168_CLK_SDH23_AXI		112
++#define PXA168_CLK_GC_CORE		113
+ 
+ #endif

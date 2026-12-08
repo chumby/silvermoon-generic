@@ -1,0 +1,5 @@
+# Mount USB drives and media cards at /media/<label> (or /media/<device>)
+# when they appear, and unmount them when they go. See
+# /usr/libexec/silvermoon/automount. Disable: delete this file.
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd[a-z]*", ENV{ID_FS_USAGE}=="filesystem", RUN+="/usr/libexec/silvermoon/automount add %k"
+ACTION=="remove", SUBSYSTEM=="block", KERNEL=="sd[a-z]*", RUN+="/usr/libexec/silvermoon/automount remove %k"

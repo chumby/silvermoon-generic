@@ -1,0 +1,44 @@
+From d827cddc8ee4af5625850a70d18b271c100420a5 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Sat, 5 Dec 2026 19:11:29 -0800
+Subject: [PATCH 46/50] mmc: sdhci-pxav2: do not set the high-speed bit on the
+ PXA168
+
+Some SD cards (e.g. a 1.88 GiB "asdfg" card, manufacturer 0x05) fail on
+the Chumby 8 boot slot: command timeouts (-110) while initialising, and
+when the card does come up in high-speed mode its first data read times
+out, so the root file system cannot be mounted. A Kingston card works.
+
+Marvell's PXA168 SDH driver (pxa_sdh.c, Chumby 8 firmware 1.8) switched
+cards to high-speed timing but never set the host's HI_SPEED_EN bit; that
+code is under "#if 0 /*better latch sampling*/". Do the same here with
+SDHCI_QUIRK_NO_HISPD_BIT for the pxav1 (PXA168) variant. With it the
+failing card initialises at once in high-speed mode, and the SDIO Wi-Fi
+on the other PXA168 slot keeps working.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/mmc/host/sdhci-pxav2.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/mmc/host/sdhci-pxav2.c b/drivers/mmc/host/sdhci-pxav2.c
+index 76346353d..a58f6aca3 100644
+--- a/drivers/mmc/host/sdhci-pxav2.c
++++ b/drivers/mmc/host/sdhci-pxav2.c
+@@ -191,9 +191,15 @@ static const struct sdhci_ops pxav1_sdhci_ops = {
+ 	.request_done  = pxav1_request_done,
+ };
+ 
++/*
++ * Leave the host's high-speed enable bit clear, as Marvell's PXA168 SDH driver
++ * did ("better latch sampling"): with it set, some SD cards fail with
++ * command and data timeouts once switched to high-speed timing.
++ */
+ static const struct sdhci_pxa_variant __maybe_unused pxav1_variant = {
+ 	.ops = &pxav1_sdhci_ops,
+-	.extra_quirks = SDHCI_QUIRK_NO_BUSY_IRQ | SDHCI_QUIRK_32BIT_DMA_SIZE,
++	.extra_quirks = SDHCI_QUIRK_NO_BUSY_IRQ | SDHCI_QUIRK_32BIT_DMA_SIZE |
++			SDHCI_QUIRK_NO_HISPD_BIT,
+ };
+ 
+ static const struct sdhci_ops pxav2_sdhci_ops = {

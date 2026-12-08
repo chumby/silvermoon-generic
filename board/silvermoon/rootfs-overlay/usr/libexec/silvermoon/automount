@@ -1,0 +1,55 @@
+#!/bin/sh
+#
+# udev helper: mount a USB or card-reader filesystem at /media/<label>
+# (no label: /media/<device>, e.g. /media/sda1), unmount it when it goes.
+# FAT, exFAT and NTFS are mounted for everyone to read and write; ext4 keeps
+# its own permissions. Log: logger tag "automount".
+#
+# udev may kill slow RUN programs, so the work runs in the background.
+
+ACTION=$1
+NAME=$2
+DEV=/dev/$NAME
+
+log() { logger -t automount "$*"; }
+
+mounted_at() { awk -v d="$1" '$1 == d { print $2; exit }' /proc/mounts; }
+
+do_add() {
+	[ -n "$(mounted_at $DEV)" ] && return 0
+	TYPE=$(blkid -o value -s TYPE $DEV)
+	LABEL=$(blkid -o value -s LABEL $DEV | tr -c 'A-Za-z0-9._-\n' '_')
+	OPTS=noatime
+	case "$TYPE" in
+	vfat)	modprobe -q vfat; OPTS="$OPTS,umask=000,utf8,shortname=mixed" ;;
+	exfat)	modprobe -q exfat; OPTS="$OPTS,umask=000,iocharset=utf8" ;;
+	ntfs)	modprobe -q ntfs3; TYPE=ntfs3; OPTS="$OPTS,umask=000,iocharset=utf8" ;;
+	ext2|ext3|ext4|iso9660|udf|btrfs|xfs) ;;
+	swap)	log "$DEV: swap, not mounted (swapon $DEV to use it)"; return 0 ;;
+	*)	log "$DEV: ${TYPE:-no filesystem}, not mounted"; return 0 ;;
+	esac
+	DIR=/media/${LABEL:-$NAME}
+	[ -e "$DIR" ] && [ -n "$(mounted_at_dir "$DIR")" ] && DIR=/media/$NAME
+	mkdir -p "$DIR"
+	if mount -t $TYPE -o $OPTS $DEV "$DIR"; then
+		log "$DEV ($TYPE) mounted on $DIR"
+	else
+		rmdir "$DIR" 2>/dev/null
+		log "$DEV ($TYPE): mount failed"
+	fi
+}
+
+mounted_at_dir() { awk -v d="$1" '$2 == d { print $1; exit }' /proc/mounts; }
+
+do_remove() {
+	DIR=$(mounted_at $DEV)
+	[ -n "$DIR" ] || return 0
+	umount -l "$DIR" && log "$DEV removed, $DIR unmounted"
+	case "$DIR" in /media/*) rmdir "$DIR" 2>/dev/null ;; esac
+}
+
+case "$ACTION" in
+add)	do_add </dev/null >/dev/null 2>&1 & ;;
+remove)	do_remove </dev/null >/dev/null 2>&1 & ;;
+esac
+exit 0

@@ -1,0 +1,95 @@
+#!/bin/sh
+#
+# Chumby 8 media card slots (SD/MMC, xD, Memory Stick, CompactFlash).
+#
+# All four slots are on the internal Alcor USB card reader (058f:6366, on
+# port 4 of the internal hub, usb 1-1.4), one LUN for all of them. The
+# reader only looks for a card when it powers up, so a card inserted later
+# stays "No medium found" until the reader is power-cycled.
+#
+# This watches the slots' card-detect lines (GPIO 100 SD, 101 xD, 102 MS,
+# 103 CF; low = card present) and power-cycles hub port 4 when a card goes
+# in. While the slots are empty the reader is logically disconnected
+# ("authorized" 0, as in Doug Brown's chumby_card_reader_daemon), so there
+# is no empty /dev/sda and a card taken out disappears at once.
+#
+# The detect lines are pulled up from the reader's own supply: with port 4
+# powered off they all read low. They also glitch while it powers up, hence
+# the settling time after a power cycle.
+#
+# Writes the slots in use to /run/cardslots ("SD", "SD CF", ... or "none").
+# Usage: cardslotd [poll interval in seconds, default 0.5]
+
+INTERVAL=${1:-0.5}
+CHIP=gpiochip0
+PORT=/sys/bus/usb/devices/1-1:1.0/1-1-port4
+DEV=/sys/bus/usb/devices/1-1.4
+
+log() { logger -t cardslotd "$*"; }
+
+# Detect lines as 4 bits (bit 0 = SD ... bit 3 = CF), 1 = empty
+lines() {
+	set -- $(gpioget $CHIP 100 101 102 103 2>/dev/null)
+	[ $# = 4 ] || { echo 15; return; }
+	echo $(( $1 | $2 << 1 | $3 << 2 | $4 << 3 ))
+}
+
+slots() {
+	t=
+	[ $(( $1 & 1 )) = 0 ] && t="$t SD"
+	[ $(( $1 & 2 )) = 0 ] && t="$t xD"
+	[ $(( $1 & 4 )) = 0 ] && t="$t MS"
+	[ $(( $1 & 8 )) = 0 ] && t="$t CF"
+	t=${t# }
+	echo ${t:-none}
+}
+
+has_medium() {
+	for b in $DEV/1-1.4:1.0/host*/target*/*/block/*/size; do
+		[ -r "$b" ] && [ "$(cat $b)" != 0 ] && return 0
+	done
+	return 1
+}
+
+reader() {
+	t=$(slots $1)
+	echo "$t" > /run/cardslots
+	if [ "$t" = none ]; then
+		echo 0 > $DEV/authorized 2>/dev/null
+		log "card slots empty, card reader disconnected"
+	else
+		echo 1 > $DEV/authorized 2>/dev/null
+		echo 1 > $PORT/disable
+		echo 0 > $PORT/disable
+		log "card slots: $t, card reader power-cycled"
+		sleep 2
+	fi
+}
+
+trap 'echo 1 > $DEV/authorized 2>/dev/null; exit 0' TERM INT
+
+# A card that was in at power-on is often seen already: leave it alone then.
+last=$(lines)
+t=$(slots $last)
+i=0
+while [ "$t" != none ] && [ $i -lt 10 ] && ! has_medium; do
+	sleep 0.5
+	i=$((i + 1))
+done
+if [ "$t" != none ] && has_medium; then
+	echo "$t" > /run/cardslots
+	log "card slots: $t, card reader has the card"
+else
+	reader $last
+fi
+last=$(lines)
+
+while sleep $INTERVAL; do
+	now=$(lines)
+	[ "$now" = "$last" ] && continue
+	sleep 0.5	# detect switches bounce
+	now=$(lines)
+	[ "$now" = "$last" ] && continue
+	reader $now
+	last=$(lines)
+done

@@ -1,0 +1,27 @@
+From b23b71efb5fbaf64c0d8b7c2b356f223f4658e20 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Tue, 9 Aug 2022 17:00:05 -0700
+Subject: [PATCH 21/50] clk: mmp: pxa168: fix TWSI mux bits
+
+The datasheet points out that only mux values of 0 or 2 are valid. To
+represent this in the code, switch the mux to look at the 2 upper bits
+of the field rather than all 3.
+---
+ drivers/clk/mmp/clk-of-pxa168.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/clk/mmp/clk-of-pxa168.c b/drivers/clk/mmp/clk-of-pxa168.c
+index dbf0e2e27..93bc6fd35 100644
+--- a/drivers/clk/mmp/clk-of-pxa168.c
++++ b/drivers/clk/mmp/clk-of-pxa168.c
+@@ -160,8 +160,8 @@ static const char * const timer_parent_names[] = {"pll1_48", "clk32", "pll1_96",
+ static DEFINE_SPINLOCK(reset_lock);
+ 
+ static struct mmp_param_mux_clk apbc_mux_clks[] = {
+-	{0, "twsi0_mux", twsi_parent_names, ARRAY_SIZE(twsi_parent_names), CLK_SET_RATE_PARENT, APBC_TWSI0, 4, 3, 0, &twsi0_lock},
+-	{0, "twsi1_mux", twsi_parent_names, ARRAY_SIZE(twsi_parent_names), CLK_SET_RATE_PARENT, APBC_TWSI1, 4, 3, 0, &twsi1_lock},
++	{0, "twsi0_mux", twsi_parent_names, ARRAY_SIZE(twsi_parent_names), CLK_SET_RATE_PARENT, APBC_TWSI0, 5, 2, 0, &twsi0_lock},
++	{0, "twsi1_mux", twsi_parent_names, ARRAY_SIZE(twsi_parent_names), CLK_SET_RATE_PARENT, APBC_TWSI1, 5, 2, 0, &twsi1_lock},
+ 	{0, "kpc_mux", kpc_parent_names, ARRAY_SIZE(kpc_parent_names), CLK_SET_RATE_PARENT, APBC_KPC, 4, 3, 0, &kpc_lock},
+ 	{0, "pwm0_mux", pwm_parent_names, ARRAY_SIZE(pwm_parent_names), CLK_SET_RATE_PARENT, APBC_PWM0, 4, 3, 0, &pwm0_lock},
+ 	{0, "pwm1_mux", pwm_parent_names, ARRAY_SIZE(pwm_parent_names), CLK_SET_RATE_PARENT, APBC_PWM1, 4, 3, 0, &pwm1_lock},

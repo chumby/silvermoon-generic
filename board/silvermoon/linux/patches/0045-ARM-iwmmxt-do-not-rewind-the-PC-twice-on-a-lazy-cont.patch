@@ -1,0 +1,64 @@
+From fe0f0c378e32bbd9b638372190c71ed9f2cc2099 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Sat, 5 Dec 2026 16:05:55 -0800
+Subject: [PATCH 45/50] ARM: iwmmxt: do not rewind the PC twice on a lazy
+ context switch
+
+Since iWMMXt access faults are handled through an undef hook, the PC in
+pt_regs already points at the faulting instruction: __und_fault rewinds
+it before do_undefinstr() runs the hooks. iwmmxt_task_enable still
+subtracts 4 as it had to when it was only called from call_fpe, where
+the saved PC is past the instruction. The task therefore resumes one
+instruction early, and the instruction before the first iWMMXt
+instruction after a context switch runs twice.
+
+Where that instruction is not idempotent (an add, a post-indexed load)
+user state is silently corrupted. On a PXA168 (Chumby 8) the Marvell
+IPP H.264 decoder ends up with wild pointers and crashes or hangs within
+seconds of decoding 640x480 video; a test with an "add" right before a
+"wldrd" in two threads that take turns on the unit counts nearly two
+executions per round.
+
+Rewind by 4 only on the call_fpe path.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/kernel/iwmmxt.S | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm/kernel/iwmmxt.S b/arch/arm/kernel/iwmmxt.S
+index 4a335d3c5..74ddcac2a 100644
+--- a/arch/arm/kernel/iwmmxt.S
++++ b/arch/arm/kernel/iwmmxt.S
+@@ -49,8 +49,9 @@
+ ENTRY(iwmmxt_undef_handler)
+ 	push		{r9, r10, lr}
+ 	get_thread_info	r10
++	mov		r1, #0			@ __und_fault already rewound the PC
+ 	mov		r9, pc
+-	b		iwmmxt_task_enable
++	b		.Liwmmxt_task_enable
+ 	mov		r0, #0
+ 	pop		{r9, r10, pc}
+ ENDPROC(iwmmxt_undef_handler)
+@@ -67,6 +68,8 @@ ENDPROC(iwmmxt_undef_handler)
+  */
+ 
+ ENTRY(iwmmxt_task_enable)
++	mov	r1, #4				@ call_fpe: PC is past the instruction
++.Liwmmxt_task_enable:
+ 	inc_preempt_count r10, r3
+ 
+ 	mrc	p15, 0, r2, c15, c1, 0
+@@ -79,9 +82,9 @@ ENTRY(iwmmxt_task_enable)
+ 
+ 	ldr	r3, =concan_owner
+ 	ldr	r2, [r0, #S_PC]			@ current task pc value
+-	ldr	r1, [r3]			@ get current Concan owner
+-	sub	r2, r2, #4			@ adjust pc back
++	sub	r2, r2, r1			@ point it at the iWMMXt instruction
+ 	str	r2, [r0, #S_PC]
++	ldr	r1, [r3]			@ get current Concan owner
+ 	add	r0, r10, #TI_IWMMXT_STATE	@ get task Concan save area
+ 	str	r0, [r3]			@ this task now owns Concan regs
+ 

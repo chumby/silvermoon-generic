@@ -1,0 +1,13 @@
+#!/bin/sh
+# X session: the window manager that is installed (JWM or IceWM), else xterm.
+# Your own ~/.xinitrc replaces this file.
+xsetroot -solid '#203040' -cursor_name left_ptr
+[ -r "$HOME/.Xresources" ] && xrdb -merge "$HOME/.Xresources"
+if command -v jwm >/dev/null; then
+	exec jwm
+elif command -v icewm-session >/dev/null; then
+	exec icewm-session
+elif command -v icewm >/dev/null; then
+	exec icewm
+fi
+exec xterm -geometry 98x36+0+0

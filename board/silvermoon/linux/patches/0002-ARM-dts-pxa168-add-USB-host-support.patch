@@ -1,0 +1,41 @@
+From f2a08ffb2d821b67e4537edf7fe61594537a1c35 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Fri, 10 Jun 2022 22:20:58 -0700
+Subject: [PATCH 02/50] ARM: dts: pxa168: add USB host support
+
+Everything was already set up for this to work; it was just a matter of
+adding it into the dtsi file with the correct base addresses.
+---
+ arch/arm/boot/dts/marvell/pxa168.dtsi | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/arch/arm/boot/dts/marvell/pxa168.dtsi b/arch/arm/boot/dts/marvell/pxa168.dtsi
+index b816bb9ff..c312eb3c1 100644
+--- a/arch/arm/boot/dts/marvell/pxa168.dtsi
++++ b/arch/arm/boot/dts/marvell/pxa168.dtsi
+@@ -91,6 +91,25 @@ sdhci4: sdhci@d427f000 {
+ 				mrvl,clk-delay-cycles = <0x1F>;
+ 				status = "disabled";
+ 			};
++
++			usb_host_phy: usb-phy@d4206000 {
++				compatible = "marvell,pxa168-usb-phy";
++				reg = <0xd4206000 0x40>;
++				#phy-cells = <0>;
++				status = "disabled";
++			};
++
++			usb_host: usb@d4209000 {
++				compatible = "marvell,pxau2o-ehci";
++				reg = <0xd4209000 0x200>;
++				interrupts = <51>;
++				clocks = <&soc_clocks PXA168_CLK_SPH>;
++				resets = <&soc_clocks PXA168_CLK_SPH>;
++				clock-names = "USBCLK";
++				phys = <&usb_host_phy>;
++				phy-names = "usb";
++				status = "disabled";
++			};
+ 		};
+ 
+ 		apb@d4000000 {	/* APB */

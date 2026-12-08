@@ -1,0 +1,75 @@
+From 8d586a791054446fd14b71bda5380676169886f9 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Mon, 4 Jul 2022 16:02:10 -0700
+Subject: [PATCH 08/50] pxa168: add SSP peripherals
+
+---
+ arch/arm/boot/dts/marvell/pxa168.dtsi | 55 +++++++++++++++++++++++++++
+ 1 file changed, 55 insertions(+)
+
+diff --git a/arch/arm/boot/dts/marvell/pxa168.dtsi b/arch/arm/boot/dts/marvell/pxa168.dtsi
+index ed9680608..275828efb 100644
+--- a/arch/arm/boot/dts/marvell/pxa168.dtsi
++++ b/arch/arm/boot/dts/marvell/pxa168.dtsi
+@@ -258,6 +258,61 @@ rtc: rtc@d4010000 {
+ 				resets = <&soc_clocks PXA168_CLK_RTC>;
+ 				status = "disabled";
+ 			};
++
++			ssp1: spi@d401b000 {
++				compatible = "marvell,pxa168-ssp";
++				#address-cells = <1>;
++				#size-cells = <0>;
++				reg = <0xd401b000 0x1000>;
++				clocks = <&soc_clocks PXA168_CLK_SSP0>;
++				resets = <&soc_clocks PXA168_CLK_SSP0>;
++				interrupts = <3>;
++				status = "disabled";
++			};
++
++			ssp2: spi@d401c000 {
++				compatible = "marvell,pxa168-ssp";
++				#address-cells = <1>;
++				#size-cells = <0>;
++				reg = <0xd401c000 0x1000>;
++				clocks = <&soc_clocks PXA168_CLK_SSP1>;
++				resets = <&soc_clocks PXA168_CLK_SSP1>;
++				interrupts = <2>;
++				status = "disabled";
++			};
++
++			ssp3: spi@d401f000 {
++				compatible = "marvell,pxa168-ssp";
++				#address-cells = <1>;
++				#size-cells = <0>;
++				reg = <0xd401f000 0x1000>;
++				clocks = <&soc_clocks PXA168_CLK_SSP2>;
++				resets = <&soc_clocks PXA168_CLK_SSP2>;
++				interrupts = <1>;
++				status = "disabled";
++			};
++
++			ssp4: spi@d4020000 {
++				compatible = "marvell,pxa168-ssp";
++				#address-cells = <1>;
++				#size-cells = <0>;
++				reg = <0xd4020000 0x1000>;
++				clocks = <&soc_clocks PXA168_CLK_SSP3>;
++				resets = <&soc_clocks PXA168_CLK_SSP3>;
++				interrupts = <0>;
++				status = "disabled";
++			};
++
++			ssp5: spi@d4021000 {
++				compatible = "marvell,pxa168-ssp";
++				#address-cells = <1>;
++				#size-cells = <0>;
++				reg = <0xd4021000 0x1000>;
++				clocks = <&soc_clocks PXA168_CLK_SSP4>;
++				resets = <&soc_clocks PXA168_CLK_SSP4>;
++				interrupts = <17>;
++				status = "disabled";
++			};
+ 		};
+ 
+ 		soc_clocks: clocks {

@@ -1,0 +1,89 @@
+<?xml version="1.0"?>
+<!-- JWM for the Chumby 8 (800x600 touchscreen). Copy to ~/.jwmrc to change it. -->
+<JWM>
+    <RootMenu onroot="12" height="28">
+        <Program icon="terminal" label="Terminal">xterm</Program>
+        <Program label="Web browser (NetSurf)">netsurf</Program>
+        <Program label="On-screen keyboard">osk</Program>
+        <Separator/>
+        <Menu label="System">
+            <Program label="Top (processes)">xterm -e top</Program>
+            <Program label="Audio mixer">xterm -e alsamixer</Program>
+            <Program label="Network">xterm -hold -e sh -c 'ip addr; iw dev wlan0 link'</Program>
+        </Menu>
+        <Separator/>
+        <Restart label="Restart JWM"/>
+        <Exit label="Exit X" confirm="true"/>
+    </RootMenu>
+
+    <Group>
+        <Class>Matchbox-keyboard</Class>
+        <Name>matchbox-keyboard</Name>
+        <Option>nofocus</Option>
+        <Option>notitle</Option>
+        <Option>layer:above</Option>
+        <Option>sticky</Option>
+    </Group>
+
+    <Tray x="0" y="-1" height="36" autohide="off">
+        <TrayButton label="Menu">root:1</TrayButton>
+        <Spacer width="4"/>
+        <TrayButton label="Term">exec:xterm</TrayButton>
+        <TrayButton label="Kbd">exec:osk</TrayButton>
+        <Spacer width="4"/>
+        <TaskList maxwidth="200"/>
+        <Dock/>
+        <Clock format="%H:%M"><Button mask="123">exec:xterm -e sh -c 'cal; read x'</Button></Clock>
+    </Tray>
+
+    <WindowStyle decorations="flat">
+        <Font>DejaVu Sans-11:bold</Font>
+        <Width>4</Width>
+        <Height>26</Height>
+        <Corner>0</Corner>
+        <Foreground>#ffffff</Foreground>
+        <Background>#506070</Background>
+        <Outline>#000000</Outline>
+        <Opacity>1.0</Opacity>
+        <Active>
+            <Foreground>#ffffff</Foreground>
+            <Background>#3070b0</Background>
+            <Outline>#000000</Outline>
+            <Opacity>1.0</Opacity>
+        </Active>
+    </WindowStyle>
+    <TrayStyle decorations="flat">
+        <Font>DejaVu Sans-11</Font>
+        <Background>#303840</Background>
+        <Foreground>#ffffff</Foreground>
+        <Opacity>1.0</Opacity>
+    </TrayStyle>
+    <TaskListStyle list="desktop" group="false">
+        <Font>DejaVu Sans-11</Font>
+        <Active><Foreground>#ffffff</Foreground><Background>#3070b0</Background></Active>
+        <Foreground>#ffffff</Foreground>
+        <Background>#404850</Background>
+    </TaskListStyle>
+    <MenuStyle decorations="flat">
+        <Font>DejaVu Sans-12</Font>
+        <Foreground>#ffffff</Foreground>
+        <Background>#303840</Background>
+        <Outline>#000000</Outline>
+        <Active><Foreground>#ffffff</Foreground><Background>#3070b0</Background></Active>
+        <Opacity>1.0</Opacity>
+    </MenuStyle>
+
+    <Desktops width="2" height="1"><Background type="solid">#203040</Background></Desktops>
+    <DoubleClickSpeed>600</DoubleClickSpeed>
+    <DoubleClickDelta>8</DoubleClickDelta>
+    <FocusModel>click</FocusModel>
+    <SnapMode distance="10">border</SnapMode>
+    <MoveMode>opaque</MoveMode>
+    <ResizeMode>opaque</ResizeMode>
+
+    <Key mask="A" key="Tab">nextstacked</Key>
+    <Key mask="A" key="F4">close</Key>
+    <Key mask="A" key="F2">window</Key>
+    <Key mask="4" key="Return">exec:xterm</Key>
+    <Key key="XF86Launch1">root:1</Key>
+</JWM>

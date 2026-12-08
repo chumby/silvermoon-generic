@@ -1,0 +1,36 @@
+config BR2_PACKAGE_SILVERMOON_X11
+	bool "silvermoon-x11"
+	depends on BR2_PACKAGE_XSERVER_XORG_SERVER
+	depends on BR2_PACKAGE_HAS_UDEV
+	depends on BR2_USE_MMU
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_XAPP_XINIT
+	select BR2_PACKAGE_XAPP_XSETROOT
+	select BR2_PACKAGE_XAPP_XINPUT
+	select BR2_PACKAGE_XAPP_XRANDR
+	select BR2_PACKAGE_XTERM
+	select BR2_PACKAGE_XDRIVER_XF86_INPUT_LIBINPUT
+	select BR2_PACKAGE_MATCHBOX # matchbox-keyboard is in its menu
+	select BR2_PACKAGE_MATCHBOX_KEYBOARD
+	select BR2_PACKAGE_TSLIB
+	select BR2_PACKAGE_DEJAVU
+	help
+	  X11 session for the Chumby 8: the Xorg modesetting driver on
+	  the armada DRM display, libinput for the touchscreen, USB mice
+	  and keyboards, a touchscreen calibration, the matchbox-keyboard
+	  on-screen keyboard and a startx session for JWM or IceWM
+	  (select one of them as well).
+
+if BR2_PACKAGE_SILVERMOON_X11
+
+config BR2_PACKAGE_SILVERMOON_X11_AUTOSTART
+	bool "start X at boot"
+	help
+	  Start the X session (as root) on the display at boot instead of
+	  leaving the text console. Can be changed on the device in
+	  /etc/default/xsession.
+
+endif
+
+comment "silvermoon-x11 needs the Xorg server and udev (eudev)"
+	depends on !BR2_PACKAGE_XSERVER_XORG_SERVER || !BR2_PACKAGE_HAS_UDEV

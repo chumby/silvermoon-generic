@@ -1,0 +1,3 @@
+# Bring USB Ethernet adapters up (DHCP) when they are plugged in
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="eth*|usb*", RUN+="/bin/sh -c '/sbin/ifup %k </dev/null >/dev/null 2>&1 &'"
+ACTION=="remove", SUBSYSTEM=="net", KERNEL=="eth*|usb*", RUN+="/bin/sh -c '/sbin/ifdown -f %k </dev/null >/dev/null 2>&1 &'"

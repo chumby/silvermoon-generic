@@ -1,0 +1,60 @@
+#!/bin/sh
+#
+# First boot: grow the root partition (p2, the last one) and its ext4
+# filesystem to the end of the SD card. Growing a mounted ext4 is safe.
+# Each step checks whether it is still needed, so a power cut in between
+# is finished on the next boot.
+#
+
+DISK=/dev/mmcblk0
+PART=2
+DEV=${DISK}p$PART
+SYS=/sys/block/mmcblk0
+
+le32() {
+	printf "\\$(printf %03o $(($1 & 255)))\\$(printf %03o $(($1 >> 8 & 255)))"
+	printf "\\$(printf %03o $(($1 >> 16 & 255)))\\$(printf %03o $(($1 >> 24 & 255)))"
+}
+
+grow_partition() {
+	local total start size new mbrstart
+	[ -r $SYS/mmcblk0p$PART/start ] || return 0
+	total=$(cat $SYS/size)
+	start=$(cat $SYS/mmcblk0p$PART/start)
+	size=$(cat $SYS/mmcblk0p$PART/size)
+	new=$((total - start))
+	[ $((new - size)) -ge 2048 ] || return 0
+	# MBR entry 2 (offset 462): start LBA at 470, sector count at 474
+	mbrstart=$(od -A n -t u4 -j 470 -N 4 $DISK | tr -d ' ')
+	if [ "$mbrstart" != "$start" ]; then
+		echo "growroot: MBR p$PART start $mbrstart != $start, not growing"
+		return 0
+	fi
+	echo "growroot: growing $DEV from $((size / 2048)) MiB to $((new / 2048)) MiB"
+	le32 $new | dd of=$DISK bs=1 seek=474 count=4 conv=notrunc 2>/dev/null
+	sync
+	resizepart $DISK $PART $new || echo "growroot: resizepart failed (done after a reboot)"
+}
+
+grow_filesystem() {
+	local part fs
+	part=$(($(cat $SYS/mmcblk0p$PART/size 2>/dev/null || echo 0) / 2))
+	fs=$(dumpe2fs -h $DEV 2>/dev/null | awk -F: '
+		/^Block count/ { c = $2 } /^Block size/ { s = $2 }
+		END { if (c && s) printf "%d", c * s / 1024 }')
+	[ -n "$fs" ] && [ $((part - fs)) -ge 1024 ] || return 0
+	echo "growroot: growing the root filesystem to $((part / 1024)) MiB"
+	resize2fs $DEV >/dev/null 2>&1 || echo "growroot: resize2fs failed"
+}
+
+case "$1" in
+start)
+	grow_partition
+	grow_filesystem
+	;;
+stop) ;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac

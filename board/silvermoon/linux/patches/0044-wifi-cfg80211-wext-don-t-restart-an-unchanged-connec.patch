@@ -1,0 +1,91 @@
+From 8f4af8ff0a1888d7ad77ee9c24b2c7ac16fd87e7 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Sat, 5 Dec 2026 13:15:42 -0800
+Subject: [PATCH 44/50] wifi: cfg80211: wext: don't restart an unchanged
+ connection on fullmac drivers
+
+wpa_supplicant's wext driver sets BSSID, SSID (and frequency) one after
+the other when it associates. For drivers without a connect() op the
+wext SME code ignores a setting that does not change anything while
+wdev->conn exists, but for drivers with their own connect() (libertas
+here) wdev->conn is never set, so each of these calls starts a new
+connection on top of the one just started. libertas then fails the
+second association (status 2), the failure result clears the client
+SSID, the success result of the first can no longer find its BSS
+(WARN in __cfg80211_connect_result: bss_not_found), and wpa_supplicant
+loops in ASSOCIATING with the link flapping every few seconds.
+
+Treat a non-zero client SSID length as "connecting or connected" for
+those drivers and make an unchanged SIOCSIWAP/SIOCSIWESSID/SIOCSIWFREQ a
+no-op, as it already is with the cfg80211 SME.
+
+Seen with the Chumby 8's stock (wext-only) wpa_supplicant and SD8686.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ net/wireless/wext-sme.c | 31 +++++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/net/wireless/wext-sme.c b/net/wireless/wext-sme.c
+index b5914f365..6b567989a 100644
+--- a/net/wireless/wext-sme.c
++++ b/net/wireless/wext-sme.c
+@@ -15,6 +15,20 @@
+ #include "wext-compat.h"
+ #include "nl80211.h"
+ 
++/*
++ * For drivers with their own connect() (no cfg80211 SME, so wdev->conn is
++ * never set), a non-zero client SSID length means a connection is being
++ * established or is up. wpa_supplicant's wext driver sets BSSID, SSID and
++ * frequency one after the other; without this check every one of them
++ * starts a new connection on top of the one just started, and the driver
++ * (e.g. libertas) fails the second attempt and tears the link down again.
++ */
++static bool cfg80211_wext_fullmac_busy(struct cfg80211_registered_device *rdev,
++				       struct wireless_dev *wdev)
++{
++	return rdev->ops->connect && !wdev->conn && wdev->u.client.ssid_len;
++}
++
+ int cfg80211_mgd_wext_connect(struct cfg80211_registered_device *rdev,
+ 			      struct wireless_dev *wdev)
+ {
+@@ -87,6 +101,10 @@ int cfg80211_mgd_wext_siwfreq(struct net_device *dev,
+ 			return -EINVAL;
+ 	}
+ 
++	if (cfg80211_wext_fullmac_busy(rdev, wdev) &&
++	    wdev->wext.connect.channel == chan)
++		return 0;
++
+ 	if (wdev->conn) {
+ 		bool event = true;
+ 
+@@ -155,6 +173,11 @@ int cfg80211_mgd_wext_siwessid(struct net_device *dev,
+ 	if (len > 0 && ssid[len - 1] == '\0')
+ 		len--;
+ 
++	if (cfg80211_wext_fullmac_busy(rdev, wdev) && len &&
++	    len == wdev->u.client.ssid_len &&
++	    memcmp(wdev->u.client.ssid, ssid, len) == 0)
++		return 0;
++
+ 	if (wdev->conn) {
+ 		bool event = true;
+ 
+@@ -245,6 +268,14 @@ int cfg80211_mgd_wext_siwap(struct net_device *dev,
+ 	if (is_zero_ether_addr(bssid) || is_broadcast_ether_addr(bssid))
+ 		bssid = NULL;
+ 
++	if (cfg80211_wext_fullmac_busy(rdev, wdev) &&
++	    ((!bssid && !wdev->wext.connect.bssid) ||
++	     (bssid && wdev->wext.connect.bssid &&
++	      ether_addr_equal(bssid, wdev->wext.connect.bssid)) ||
++	     (bssid && wdev->connected &&
++	      ether_addr_equal(bssid, wdev->u.client.connected_addr))))
++		return 0;
++
+ 	if (wdev->conn) {
+ 		/* both automatic */
+ 		if (!bssid && !wdev->wext.connect.bssid)

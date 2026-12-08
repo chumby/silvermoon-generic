@@ -1,0 +1,56 @@
+From 6b75300f4798172528152c3fbaed06b239028eb7 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Tue, 5 Jul 2022 16:25:26 -0700
+Subject: [PATCH 11/50] ARM: dts: pxa168: add PWM support
+
+---
+ arch/arm/boot/dts/marvell/pxa168.dtsi | 36 +++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/arch/arm/boot/dts/marvell/pxa168.dtsi b/arch/arm/boot/dts/marvell/pxa168.dtsi
+index 275828efb..a76c740da 100644
+--- a/arch/arm/boot/dts/marvell/pxa168.dtsi
++++ b/arch/arm/boot/dts/marvell/pxa168.dtsi
+@@ -313,6 +313,42 @@ ssp5: spi@d4021000 {
+ 				interrupts = <17>;
+ 				status = "disabled";
+ 			};
++
++			pwm1: pwm@d401a000 {
++				compatible = "marvell,pxa168-pwm";
++				reg = <0xd401a000 0x10>;
++				#pwm-cells = <1>;
++				clocks = <&soc_clocks PXA168_CLK_PWM0>;
++				resets = <&soc_clocks PXA168_CLK_PWM0>;
++				status = "disabled";
++			};
++
++			pwm2: pwm@d401a400 {
++				compatible = "marvell,pxa168-pwm";
++				reg = <0xd401a400 0x10>;
++				#pwm-cells = <1>;
++				clocks = <&soc_clocks PXA168_CLK_PWM1>;
++				resets = <&soc_clocks PXA168_CLK_PWM1>;
++				status = "disabled";
++			};
++
++			pwm3: pwm@d401a800 {
++				compatible = "marvell,pxa168-pwm";
++				reg = <0xd401a800 0x10>;
++				#pwm-cells = <1>;
++				clocks = <&soc_clocks PXA168_CLK_PWM2>;
++				resets = <&soc_clocks PXA168_CLK_PWM2>;
++				status = "disabled";
++			};
++
++			pwm4: pwm@d401ac00 {
++				compatible = "marvell,pxa168-pwm";
++				reg = <0xd401ac00 0x10>;
++				#pwm-cells = <1>;
++				clocks = <&soc_clocks PXA168_CLK_PWM3>;
++				resets = <&soc_clocks PXA168_CLK_PWM3>;
++				status = "disabled";
++			};
+ 		};
+ 
+ 		soc_clocks: clocks {

@@ -1,0 +1,20 @@
+# IceWM for the Chumby 8 (800x600 touchscreen). ~/.icewm/preferences overrides.
+TaskBarAtTop=0
+TaskBarShowWorkspaces=0
+TaskBarShowCPUStatus=1
+TaskBarShowMEMStatus=1
+TaskBarShowNetStatus=1
+TaskBarShowMailboxStatus=0
+TaskBarDoubleHeight=0
+TaskBarClockLeds=0
+ClockTimeFormat="%H:%M"
+ShowProgramsMenu=0
+ShowThemesMenu=1
+ShowLogoutMenu=1
+LogoutCommand="pkill -x icewm"
+ShutdownCommand="poweroff"
+RebootCommand="reboot"
+ClickToFocus=1
+DesktopBackgroundColor="#203040"
+TerminalCommand="xterm"
+NetworkStatusDevice="wlan0 eth0"

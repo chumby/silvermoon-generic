@@ -1,0 +1,74 @@
+From 5da74fcbb5aff8fbcb1f92a776d34448c2b3423d Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Sat, 5 Dec 2026 11:26:28 -0800
+Subject: [PATCH 41/50] power: reset: chumby8: release UART3 reset, bound the
+ UART waits
+
+Under the stock U-Boot, UART3 (the STM32 link) is still in reset when the
+restart handler runs, LSR reads 0, and the THRE wait in putc spins forever:
+"reboot: Restarting system" hangs until power is cycled.
+
+Deassert the (shared) UART3 reset at probe, and give the THRE wait and the
+RX flush loop an upper bound so a dead UART can no longer hang reboot.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/power/reset/chumby8-reboot.c | 17 ++++++++++++++---
+ 1 file changed, 14 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/power/reset/chumby8-reboot.c b/drivers/power/reset/chumby8-reboot.c
+index d6ef01253..8ba7e4a50 100644
+--- a/drivers/power/reset/chumby8-reboot.c
++++ b/drivers/power/reset/chumby8-reboot.c
+@@ -3,6 +3,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/io.h>
+ #include <linux/reboot.h>
++#include <linux/reset.h>
+ #include <uapi/linux/serial_reg.h>
+ #include <asm/delay.h>
+ 
+@@ -26,8 +27,11 @@ static inline void chumby8_coproc_serial_out(int offset, int value)
+ 
+ static void chumby8_coproc_putc(char c)
+ {
+-	/* wait for transmit available */
+-	while (!(chumby8_coproc_serial_in(UART_LSR) & UART_LSR_THRE));
++	int timeout = 10000;
++
++	/* wait for transmit available (~10 ms max, 87 us per char at 115200) */
++	while (!(chumby8_coproc_serial_in(UART_LSR) & UART_LSR_THRE) && --timeout)
++		udelay(1);
+ 
+ 	/* send the char */
+ 	chumby8_coproc_serial_out(UART_TX, c);
+@@ -75,7 +79,8 @@ static void chumby8_send_coproc_command(const char *cmd)
+ 	/* Try several times, in case command is lost */
+ 	for (i = 0; i < 8; i++) {
+ 		/* Flush UART */
+-		while (chumby8_coproc_getc() >= 0);
++		for (j = 0; j < 256 && chumby8_coproc_getc() >= 0; j++)
++			;
+ 
+ 		/* Send "!!!!", listen for '?' */
+ 		q_found = 0;
+@@ -111,6 +116,7 @@ static void chumby8_poweroff(void)
+ static int chumby8_reboot_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
++	struct reset_control *rst;
+ 	struct resource *res;
+ 	int ret;
+ 
+@@ -123,6 +129,11 @@ static int chumby8_reboot_probe(struct platform_device *pdev)
+ 	if (IS_ERR(c8_poweroff.clk))
+ 		return PTR_ERR(c8_poweroff.clk);
+ 
++	/* UART3 comes out of power-on reset only if something releases it */
++	rst = devm_reset_control_get_optional_shared_deasserted(dev, NULL);
++	if (IS_ERR(rst))
++		return dev_err_probe(dev, PTR_ERR(rst), "Unable to release UART3 reset\n");
++
+ 	ret = clk_prepare_enable(c8_poweroff.clk);
+ 	if (ret) {
+ 		dev_err(dev, "Unable to enable Chumby 8 restart clock\n");

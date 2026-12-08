@@ -1,0 +1,31 @@
+From 04526edeab2d069a19d98f32d39e1853cdee5992 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Sun, 19 May 2024 11:23:47 -0700
+Subject: [PATCH 37/50] power: reset: chumby8: switch to ioremap(), ignore
+ conflicts
+
+Because this is mapped to the same I/O range as a UART, we have to
+ignore conflicts. This isn't a problem with the deprecated pxa serial
+driver, but the newer 8250_pxa driver was preventing this driver from
+loading.
+---
+ drivers/power/reset/chumby8-reboot.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/power/reset/chumby8-reboot.c b/drivers/power/reset/chumby8-reboot.c
+index 796d5f904..d6ef01253 100644
+--- a/drivers/power/reset/chumby8-reboot.c
++++ b/drivers/power/reset/chumby8-reboot.c
+@@ -115,9 +115,9 @@ static int chumby8_reboot_probe(struct platform_device *pdev)
+ 	int ret;
+ 
+ 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+-	c8_poweroff.base = devm_ioremap_resource(dev, res);
+-	if (IS_ERR(c8_poweroff.base))
+-		return PTR_ERR(c8_poweroff.base);
++	c8_poweroff.base = ioremap(res->start, resource_size(res));
++	if (!c8_poweroff.base)
++		return -ENOMEM;
+ 
+ 	c8_poweroff.clk = devm_clk_get(dev, NULL);
+ 	if (IS_ERR(c8_poweroff.clk))

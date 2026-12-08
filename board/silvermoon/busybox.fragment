@@ -1,0 +1,2 @@
+# Clock from the network (S49ntpd)
+CONFIG_NTPD=y

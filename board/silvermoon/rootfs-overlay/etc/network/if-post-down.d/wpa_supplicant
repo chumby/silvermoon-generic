@@ -1,0 +1,6 @@
+#!/bin/sh
+[ "$IFACE" = wlan0 ] || exit 0
+PID=/run/wpa_supplicant.$IFACE.pid
+[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null
+rm -f "$PID"
+exit 0

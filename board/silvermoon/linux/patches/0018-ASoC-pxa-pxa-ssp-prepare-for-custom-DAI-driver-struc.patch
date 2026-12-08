@@ -1,0 +1,51 @@
+From 2e2058d4742106e89eb1e9317a230ad33ab7096c Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Tue, 9 Aug 2022 16:46:41 -0700
+Subject: [PATCH 18/50] ASoC: pxa: pxa-ssp: prepare for custom DAI driver
+ structs
+
+This is needed in preparation for adding support for the PXA168, which
+does things ever so slightly differently.
+---
+ sound/soc/pxa/pxa-ssp.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/sound/soc/pxa/pxa-ssp.c b/sound/soc/pxa/pxa-ssp.c
+index 8ff7c6c22..658bd6c90 100644
+--- a/sound/soc/pxa/pxa-ssp.c
++++ b/sound/soc/pxa/pxa-ssp.c
+@@ -19,6 +19,7 @@
+ #include <linux/pxa2xx_ssp.h>
+ #include <linux/of.h>
+ #include <linux/dmaengine.h>
++#include <linux/of_device.h>
+ 
+ #include <asm/irq.h>
+ 
+@@ -877,7 +878,7 @@ static const struct snd_soc_component_driver pxa_ssp_component = {
+ 
+ #ifdef CONFIG_OF
+ static const struct of_device_id pxa_ssp_of_ids[] = {
+-	{ .compatible = "mrvl,pxa-ssp-dai" },
++	{ .compatible = "mrvl,pxa-ssp-dai", .data = &pxa_ssp_dai },
+ 	{}
+ };
+ MODULE_DEVICE_TABLE(of, pxa_ssp_of_ids);
+@@ -885,8 +886,16 @@ MODULE_DEVICE_TABLE(of, pxa_ssp_of_ids);
+ 
+ static int asoc_ssp_probe(struct platform_device *pdev)
+ {
++	struct snd_soc_dai_driver *dai_driver = &pxa_ssp_dai;
++	struct device *dev = &pdev->dev;
++	if (dev->of_node) {
++		const struct of_device_id *id =
++			of_match_device(of_match_ptr(pxa_ssp_of_ids), dev);
++		dai_driver = (struct snd_soc_dai_driver *)id->data;
++	}
++
+ 	return devm_snd_soc_register_component(&pdev->dev, &pxa_ssp_component,
+-					       &pxa_ssp_dai, 1);
++					       dai_driver, 1);
+ }
+ 
+ static struct platform_driver asoc_ssp_driver = {

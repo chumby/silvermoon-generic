@@ -1,0 +1,67 @@
+From 12a5efcb192fdcb82b6b63bb97aecbf4ecef25b1 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Sat, 5 Dec 2026 12:23:34 -0800
+Subject: [PATCH 42/50] clk: mmp: pxa168: power up the shared PWM bus clocks if
+ the boot loader did not
+
+PWM1/PWM2 and PWM3/PWM4 share an APB bus clock and reset that are
+controlled through the PWM1/PWM3 clock register; since "only control
+functional bit on PWM peripherals" the kernel leaves them to the boot
+loader. The stock Chumby 8 U-Boot never turns them on, so PWM2 (the
+backlight) is dead under it: its registers read 0 and pwm-backlight
+writes go nowhere, leaving the screen black.
+
+When the shared bus clock is still off at clock init, run the power-up
+sequence Doug's U-Boot uses (PWM1 APBCLK+FNCLK, then APBCLK only, then
+release PWM2). Boot loaders that already did it are left alone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/clk/mmp/clk-of-pxa168.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/drivers/clk/mmp/clk-of-pxa168.c b/drivers/clk/mmp/clk-of-pxa168.c
+index 65e23083b..f6514fd7c 100644
+--- a/drivers/clk/mmp/clk-of-pxa168.c
++++ b/drivers/clk/mmp/clk-of-pxa168.c
+@@ -22,6 +22,8 @@
+ #define APBC_UART0	0x0
+ #define APBC_UART1	0x4
+ #define APBC_GPIO	0x8
++#define APBC_APBCLK	BIT(0)
++#define APBC_FNCLK	BIT(1)
+ #define APBC_PWM0	0xc
+ #define APBC_PWM1	0x10
+ #define APBC_PWM2	0x14
+@@ -200,10 +202,31 @@ static struct mmp_param_gate_clk apbc_gate_clks[] = {
+ 	{PXA168_CLK_TIMER, "timer_clk", "timer_mux", CLK_SET_RATE_PARENT, APBC_TIMER, 0x3, 0x3, 0x0, 0, &timer_lock},
+ };
+ 
++/*
++ * PWM1/PWM2 (and PWM3/PWM4) share an APB bus clock and reset, controlled
++ * through the PWM1 (PWM3) register; the gates below only touch the
++ * functional clock bits. Doug Brown's Chumby 8 U-Boot powers the pair up
++ * with the sequence below (found by testing: the PWM1 functional clock
++ * must be on briefly or PWM2 does not work). Boot loaders that leave the
++ * shared bus clock off, such as the stock Chumby 8 U-Boot, leave PWM2
++ * unusable (registers read 0), so do it here in that case.
++ */
++static void pxa168_pwm_pair_init(void __iomem *apbc, u32 first, u32 second)
++{
++	if (readl(apbc + first) & APBC_APBCLK)
++		return;
++	writel(APBC_APBCLK | APBC_FNCLK, apbc + first);
++	writel(APBC_APBCLK, apbc + first);
++	writel(0, apbc + second);
++}
++
+ static void pxa168_apb_periph_clk_init(struct pxa168_clk_unit *pxa_unit)
+ {
+ 	struct mmp_clk_unit *unit = &pxa_unit->unit;
+ 
++	pxa168_pwm_pair_init(pxa_unit->apbc_base, APBC_PWM0, APBC_PWM1);
++	pxa168_pwm_pair_init(pxa_unit->apbc_base, APBC_PWM2, APBC_PWM3);
++
+ 	mmp_register_mux_clks(unit, apbc_mux_clks, pxa_unit->apbc_base,
+ 				ARRAY_SIZE(apbc_mux_clks));
+ 

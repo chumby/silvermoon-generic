@@ -1,0 +1,16 @@
+#!/bin/sh
+# wifi-setup "<network name>" ["<password>"]
+# Adds the network to /etc/wpa_supplicant.conf and (re)connects wlan0.
+# Without a password, the network is taken as open.
+set -e
+CONF=/etc/wpa_supplicant.conf
+[ -n "$1" ] || { echo "usage: wifi-setup \"<network name>\" [\"<password>\"]"; exit 1; }
+if [ -n "$2" ]; then
+	wpa_passphrase "$1" "$2" | grep -v '^[[:space:]]*#psk=' >> $CONF
+else
+	printf 'network={\n\tssid="%s"\n\tkey_mgmt=NONE\n}\n' "$1" >> $CONF
+fi
+chmod 600 $CONF
+ifdown wlan0 2>/dev/null || true
+ifup wlan0
+ip -4 addr show wlan0 | sed -n 's/^ *inet \([0-9.]*\).*/wlan0: \1/p'

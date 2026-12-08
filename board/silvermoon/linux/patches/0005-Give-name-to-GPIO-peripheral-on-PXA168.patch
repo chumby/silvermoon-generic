@@ -1,0 +1,22 @@
+From 810f737eb7ef124056806a01d67bc479df1ac730 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Sat, 18 Jun 2022 10:26:44 -0700
+Subject: [PATCH 05/50] Give name to GPIO peripheral on PXA168
+
+---
+ arch/arm/boot/dts/marvell/pxa168.dtsi | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm/boot/dts/marvell/pxa168.dtsi b/arch/arm/boot/dts/marvell/pxa168.dtsi
+index e5b7534c0..ed9680608 100644
+--- a/arch/arm/boot/dts/marvell/pxa168.dtsi
++++ b/arch/arm/boot/dts/marvell/pxa168.dtsi
+@@ -193,7 +193,7 @@ pinctrl: pinctrl@d401e000 {
+ 				pinctrl-single,function-mask = <0x7>;
+ 			};
+ 
+-			gpio@d4019000 {
++			gpio: gpio@d4019000 {
+ 				compatible = "marvell,mmp-gpio";
+ 				#address-cells = <1>;
+ 				#size-cells = <1>;

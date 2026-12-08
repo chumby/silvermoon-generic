@@ -1,0 +1,12 @@
+# Wi-Fi (wlan0): put your network in /etc/wpa_supplicant.conf, or run
+#   wifi-setup "<network name>" "<password>"
+# USB Ethernet adapters (eth0, eth1, ...) are brought up when plugged in.
+auto lo
+iface lo inet loopback
+
+auto wlan0
+iface wlan0 inet dhcp
+
+iface eth0 inet dhcp
+iface eth1 inet dhcp
+iface usb0 inet dhcp

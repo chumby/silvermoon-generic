@@ -1,0 +1,48 @@
+From 640b7ac22be9e24508901c5eaa87dfa2ed28bb22 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Mon, 7 Dec 2026 15:51:26 -0800
+Subject: [PATCH 49/50] ARM: dts: pxa168-chumby8: card slot detect lines as
+ GPIO
+
+The media card slot detect lines (GPIO100 SD/MMC, GPIO101 xD, GPIO102
+Memory Stick, GPIO103 CompactFlash; low = card present) are read by
+userspace, which resets the internal USB card reader when a card is
+inserted (the reader only looks for a card when it powers up). The stock
+boot loader leaves GPIO102/103 in AF3, where they read low as if a card
+were present. Hog all four as plain GPIO in the pin controller.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/boot/dts/marvell/pxa168-chumby8.dts | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/arch/arm/boot/dts/marvell/pxa168-chumby8.dts b/arch/arm/boot/dts/marvell/pxa168-chumby8.dts
+index d8f6f8a1e..cbe7658b8 100644
+--- a/arch/arm/boot/dts/marvell/pxa168-chumby8.dts
++++ b/arch/arm/boot/dts/marvell/pxa168-chumby8.dts
+@@ -193,6 +193,25 @@ &usb_host {
+ };
+ 
+ &pinctrl {
++	pinctrl-names = "default";
++	pinctrl-0 = <&card_detect_pins>;
++
++	/*
++	 * Media card slot detect lines (low = card present): SD/MMC, xD,
++	 * Memory Stick, CompactFlash. The slots are on the internal USB card
++	 * reader; userspace watches these lines and resets the reader when a
++	 * card goes in. The stock boot loader leaves GPIO102/103 in AF3, where
++	 * they read low; make all four plain GPIO inputs.
++	 */
++	card_detect_pins: card-detect-pins {
++		pinctrl-single,pins = <
++			MFP_PIN_PXA168(100) MFP_AF0
++			MFP_PIN_PXA168(101) MFP_AF0
++			MFP_PIN_PXA168(102) MFP_AF0
++			MFP_PIN_PXA168(103) MFP_AF0
++		>;
++	};
++
+ 	/* Pin config for default SDHCI state (GPIO94 = SDIO CMD) */
+ 	sdhci2_pins_default: sdhci2cmd_default {
+ 		pinctrl-single,pins = <

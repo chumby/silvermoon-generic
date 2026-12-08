@@ -1,0 +1,57 @@
+From 18dbd8cc77ea2ee54620928b5783180af1451b96 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Sat, 5 Dec 2026 11:26:28 -0800
+Subject: [PATCH 40/50] serial: pxa: release the UART's reset line at probe
+
+On the PXA168 the APBC reset bit of each UART is set at power-on and the
+mmp clock gate only controls the clock-enable bits. When the boot loader
+does not touch a UART (the stock Chumby 8 U-Boot leaves UART3 alone), the
+port stays in reset: every register reads 0, the Errata #75 DLL readback
+check in set_termios WARNs, and nothing is transmitted.
+
+The DT nodes already carry a resets property; take it as an optional
+shared reset and deassert it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/tty/serial/pxa.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/drivers/tty/serial/pxa.c b/drivers/tty/serial/pxa.c
+index 027d936b5..16ea52f40 100644
+--- a/drivers/tty/serial/pxa.c
++++ b/drivers/tty/serial/pxa.c
+@@ -34,6 +34,7 @@
+ #include <linux/tty_flip.h>
+ #include <linux/serial_core.h>
+ #include <linux/clk.h>
++#include <linux/reset.h>
+ #include <linux/io.h>
+ #include <linux/slab.h>
+ 
+@@ -46,6 +47,7 @@ struct uart_pxa_port {
+ 	unsigned char           mcr;
+ 	unsigned int            lsr_break_flag;
+ 	struct clk		*clk;
++	struct reset_control	*rst;
+ 	char			name[PXA_NAME_LEN];
+ };
+ 
+@@ -821,6 +823,17 @@ static int serial_pxa_probe(struct platform_device *dev)
+ 		goto err_free;
+ 	}
+ 
++	/*
++	 * The APBC reset bit is set at power-on and the clock gate does not
++	 * touch it; release it unless the boot loader already did.
++	 */
++	sport->rst = devm_reset_control_get_optional_shared_deasserted(&dev->dev, NULL);
++	if (IS_ERR(sport->rst)) {
++		ret = PTR_ERR(sport->rst);
++		clk_put(sport->clk);
++		goto err_free;
++	}
++
+ 	ret = clk_prepare(sport->clk);
+ 	if (ret) {
+ 		clk_put(sport->clk);

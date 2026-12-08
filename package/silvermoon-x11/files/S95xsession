@@ -1,0 +1,31 @@
+#!/bin/sh
+#
+# Start the X session at boot if XSESSION_AUTOSTART=yes in
+# /etc/default/xsession. Otherwise log in on the console and run startx.
+#
+XSESSION_AUTOSTART=no
+[ -r /etc/default/xsession ] && . /etc/default/xsession
+PIDFILE=/run/xsession.pid
+
+case "$1" in
+start)
+	[ "$XSESSION_AUTOSTART" = yes ] || exit 0
+	printf "Starting X session: "
+	HOME=/root start-stop-daemon -S -q -b -m -p $PIDFILE -x /usr/bin/xinit -- \
+		/etc/X11/xinit/xinitrc -- /usr/bin/X :0 vt7 -nolisten tcp &&
+		echo OK || echo FAIL
+	;;
+stop)
+	[ -f $PIDFILE ] || exit 0
+	printf "Stopping X session: "
+	start-stop-daemon -K -q -p $PIDFILE && echo OK || echo FAIL
+	rm -f $PIDFILE
+	;;
+restart)
+	"$0" stop; sleep 1; "$0" start
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac

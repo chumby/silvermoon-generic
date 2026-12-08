@@ -1,0 +1,22 @@
+From 523acd407bd64dcb0f49832b986380e1b6b01c3c Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Tue, 9 Aug 2022 16:32:15 -0700
+Subject: [PATCH 15/50] ASoC: pxa: pxa-ssp: fix minor spacing/tabbing issue
+
+---
+ sound/soc/pxa/pxa-ssp.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/sound/soc/pxa/pxa-ssp.c b/sound/soc/pxa/pxa-ssp.c
+index 75d0b7e81..7f0a3a870 100644
+--- a/sound/soc/pxa/pxa-ssp.c
++++ b/sound/soc/pxa/pxa-ssp.c
+@@ -612,7 +612,7 @@ static int pxa_ssp_hw_params(struct snd_pcm_substream *substream,
+ 
+ 	switch (priv->dai_fmt & SND_SOC_DAIFMT_FORMAT_MASK) {
+ 	case SND_SOC_DAIFMT_I2S:
+-	       sspsp = pxa_ssp_read_reg(ssp, SSPSP);
++		sspsp = pxa_ssp_read_reg(ssp, SSPSP);
+ 
+ 		if (((priv->sysclk / bclk) == 64) && (width == 16)) {
+ 			/* This is a special case where the bitclk is 64fs

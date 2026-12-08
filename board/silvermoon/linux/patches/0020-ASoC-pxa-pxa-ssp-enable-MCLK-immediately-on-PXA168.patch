@@ -1,0 +1,31 @@
+From d9a96122f347af798d0cf8957bb912c8401c9094 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Tue, 9 Aug 2022 16:54:58 -0700
+Subject: [PATCH 20/50] ASoC: pxa: pxa-ssp: enable MCLK immediately on PXA168
+
+We need MCLK to be enabled immediately, so that if the codec depends on
+MCLK, it can be accessed. Otherwise, the codec won't take configuration
+properly.
+
+This might be Chumby-specific. I'm trying to do the bare minimum to
+allow using simple-audio-card without any customization.
+---
+ sound/soc/pxa/pxa-ssp.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/sound/soc/pxa/pxa-ssp.c b/sound/soc/pxa/pxa-ssp.c
+index 9bef5b1ae..39078e076 100644
+--- a/sound/soc/pxa/pxa-ssp.c
++++ b/sound/soc/pxa/pxa-ssp.c
+@@ -889,6 +889,11 @@ static int pxa_ssp_probe(struct snd_soc_dai *dai)
+ 	priv->dai_fmt = (unsigned int) -1;
+ 	snd_soc_dai_set_drvdata(dai, priv);
+ 
++	/* On the PXA168, we should make sure the master clock is running.
++	 * The codec might need it. Just choose a default value. */
++	if (priv->ssp->type == PXA168_SSP)
++		pxa168_ssp_set_dai_sysclk(dai, 0, 0, SND_SOC_CLOCK_IN);
++
+ 	priv->pcm_stereo_out.chan_name = "tx";
+ 	priv->pcm_stereo_in.chan_name = "rx";
+ 	snd_soc_dai_init_dma_data(dai, &priv->pcm_stereo_out, &priv->pcm_stereo_in);

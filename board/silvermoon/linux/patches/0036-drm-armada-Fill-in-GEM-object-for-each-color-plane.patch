@@ -1,0 +1,51 @@
+From e8e27a343387f507ccfd976bca20e3f938e7b8dd Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Fri, 25 Nov 2022 23:27:35 -0800
+Subject: [PATCH 36/50] drm/armada: Fill in GEM object for each color plane
+
+This driver uses a single GEM object even when there are multiple
+planes. Starting with commit 746b9c62cc86 ("drm/gem: Ignore color planes
+that are unused by framebuffer format"), multiple plane support was
+broken on armada because the object pointers for the additional planes
+were empty and drm_gem_plane_helper_prepare_fb was returning -EINVAL.
+
+Restore functionality by pointing to the same GEM object on all planes.
+
+Signed-off-by: Doug Brown <doug@schmorgal.com>
+---
+ drivers/gpu/drm/armada/armada_fb.c | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/armada/armada_fb.c b/drivers/gpu/drm/armada/armada_fb.c
+index aa4289127..25b113338 100644
+--- a/drivers/gpu/drm/armada/armada_fb.c
++++ b/drivers/gpu/drm/armada/armada_fb.c
+@@ -24,7 +24,7 @@ struct armada_framebuffer *armada_framebuffer_create(struct drm_device *dev,
+ {
+ 	struct armada_framebuffer *dfb;
+ 	uint8_t format, config;
+-	int ret;
++	int ret, i;
+ 
+ 	switch (mode->pixel_format) {
+ #define FMT(drm, fmt, mod)		\
+@@ -64,7 +64,8 @@ struct armada_framebuffer *armada_framebuffer_create(struct drm_device *dev,
+ 
+ 	dfb->fmt = format;
+ 	dfb->mod = config;
+-	dfb->fb.obj[0] = &obj->obj;
++	for (i = 0; i < info->num_planes; i++)
++		dfb->fb.obj[i] = &obj->obj;
+ 
+ 	drm_helper_mode_fill_fb_struct(dev, &dfb->fb, info, mode);
+ 
+@@ -80,7 +81,8 @@ struct armada_framebuffer *armada_framebuffer_create(struct drm_device *dev,
+ 	 * the above call, but the caller will drop their reference
+ 	 * to it.  Hence we need to take our own reference.
+ 	 */
+-	drm_gem_object_get(&obj->obj);
++	for (i = 0; i < info->num_planes; i++)
++		drm_gem_object_get(&obj->obj);
+ 
+ 	return dfb;
+ }

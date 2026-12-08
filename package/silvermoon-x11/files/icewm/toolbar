@@ -1,0 +1,2 @@
+prog "Terminal" utilities-terminal xterm
+prog "Keyboard" input-keyboard osk

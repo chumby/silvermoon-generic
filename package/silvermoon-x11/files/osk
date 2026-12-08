@@ -1,0 +1,7 @@
+#!/bin/sh
+# Toggle the on-screen keyboard (matchbox-keyboard) at the bottom of the screen
+if pidof matchbox-keyboard >/dev/null; then
+	killall matchbox-keyboard
+else
+	matchbox-keyboard -g 800x220.0.380 >/dev/null 2>&1 &
+fi

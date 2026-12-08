@@ -1,0 +1,8 @@
+prog "Terminal" utilities-terminal xterm
+prog "Web browser (NetSurf)" - netsurf
+prog "On-screen keyboard" - osk
+separator
+menu "System" folder {
+    prog "Top (processes)" - xterm -e top
+    prog "Audio mixer" - xterm -e alsamixer
+}

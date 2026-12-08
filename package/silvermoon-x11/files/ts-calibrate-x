@@ -1,0 +1,34 @@
+#!/bin/sh
+#
+# Calibrate the touchscreen for X: runs tslib's ts_calibrate on the text
+# console (touch the crosshairs), then turns its /etc/pointercal into the
+# libinput CalibrationMatrix in /etc/X11/xorg.conf.d/40-touchscreen.conf.
+# Run it from the console with X stopped. Restart X afterwards.
+#
+# tslib: x_screen = (c + a*x + b*y) / s, raw x, y in 0..4095.
+# libinput works on normalized coordinates (raw / 4095 -> screen / width).
+set -e
+. /etc/profile.d/tslib.sh
+CONF=/etc/X11/xorg.conf.d/40-touchscreen.conf
+if [ -e /tmp/.X11-unix/X0 ]; then
+	echo "Stop X first (exit the window manager), then run this on the console."
+	exit 1
+fi
+[ "$1" = "--keep" ] || ts_calibrate
+set -- $(cat /etc/pointercal)
+[ $# -ge 7 ] || { echo "bad /etc/pointercal"; exit 1; }
+W=${8:-800} H=${9:-600}
+M=$(awk -v a0=$1 -v a1=$2 -v a2=$3 -v a3=$4 -v a4=$5 -v a5=$6 -v s=$7 -v w=$W -v h=$H 'BEGIN {
+	r = 4095
+	printf "%f %f %f %f %f %f 0 0 1", a0*r/(s*w), a1*r/(s*w), a2/(s*w), a3*r/(s*h), a4*r/(s*h), a5/(s*h)
+}')
+cat > $CONF <<EOT
+# Written by ts-calibrate-x from /etc/pointercal on $(date)
+Section "InputClass"
+	Identifier "touchscreen"
+	MatchIsTouchscreen "on"
+	MatchDriver "libinput"
+	Option "CalibrationMatrix" "$M"
+EndSection
+EOT
+echo "Wrote $CONF: $M"

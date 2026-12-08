@@ -1,0 +1,60 @@
+From c12a92cf56f7f3b0cffa74e4166bd7a4cb590649 Mon Sep 17 00:00:00 2001
+From: Duane Maxwell <duane@chumby.com>
+Date: Mon, 7 Dec 2026 17:12:44 -0800
+Subject: [PATCH 50/50] ARM: dts: pxa168-chumby8: add the top button as a
+ gpio-key (KEY_PROG1)
+
+The top button is on GPIO89, active low. It bounces heavily (about 15
+edges per press), so debounce it for 30 ms.
+---
+ arch/arm/boot/dts/marvell/pxa168-chumby8.dts | 23 ++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/arch/arm/boot/dts/marvell/pxa168-chumby8.dts b/arch/arm/boot/dts/marvell/pxa168-chumby8.dts
+index cbe7658b8..7e842e817 100644
+--- a/arch/arm/boot/dts/marvell/pxa168-chumby8.dts
++++ b/arch/arm/boot/dts/marvell/pxa168-chumby8.dts
+@@ -8,6 +8,7 @@
+ #include "pxa168.dtsi"
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/interrupt-controller/irq.h>
++#include <dt-bindings/input/input.h>
+ 
+ / {
+ 	model = "Chumby Industries Chumby 8";
+@@ -127,6 +128,21 @@ codec {
+ 		};
+ 	};
+ 
++	/* Top button: active low and bouncy (about 15 edges per press) */
++	gpio-keys {
++		compatible = "gpio-keys";
++		pinctrl-names = "default";
++		pinctrl-0 = <&top_button_pins>;
++
++		button-top {
++			label = "Top button";
++			gpios = <&gpio 89 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_PROG1>;
++			debounce-interval = <30>;
++			wakeup-source;
++		};
++	};
++
+ 	reg_lcd: regulator-lcd {
+ 		compatible = "regulator-fixed";
+ 		regulator-name = "LCD_VCC";
+@@ -212,6 +228,13 @@ MFP_PIN_PXA168(103) MFP_AF0
+ 		>;
+ 	};
+ 
++	/* Top button (GPIO89) */
++	top_button_pins: topbuttondefault {
++		pinctrl-single,pins = <
++			MFP_PIN_PXA168(89) MFP_AF0
++		>;
++	};
++
+ 	/* Pin config for default SDHCI state (GPIO94 = SDIO CMD) */
+ 	sdhci2_pins_default: sdhci2cmd_default {
+ 		pinctrl-single,pins = <

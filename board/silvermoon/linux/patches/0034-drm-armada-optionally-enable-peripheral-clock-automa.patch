@@ -1,0 +1,57 @@
+From 213a6a2144bba19078088d4b28813dc945bf5e7b Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Sun, 11 Sep 2022 15:50:12 -0700
+Subject: [PATCH 34/50] drm/armada: optionally enable peripheral clock
+ automatically
+
+This goes hand-in-hand with the new preserve-startup-fb option in the
+device tree. With this enabled, we also ensure the peripheral clock
+stays running while the bootloader splash screen is displayed.
+
+Signed-off-by: Doug Brown <doug@schmorgal.com>
+---
+ drivers/gpu/drm/armada/armada_168.c | 16 +++++++++++++++-
+ 1 file changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/armada/armada_168.c b/drivers/gpu/drm/armada/armada_168.c
+index 59502152e..c82e56d97 100644
+--- a/drivers/gpu/drm/armada/armada_168.c
++++ b/drivers/gpu/drm/armada/armada_168.c
+@@ -17,6 +17,7 @@ struct armada168_variant_data {
+ 	struct clk *clks[4];
+ 	struct clk *sel_clk;
+ 	struct clk *periph_clk;
++	bool inhibit_next_periph_clk_enable;
+ };
+ 
+ static int armada168_crtc_init(struct armada_crtc *dcrtc, struct device *dev)
+@@ -59,6 +60,15 @@ static int armada168_crtc_init(struct armada_crtc *dcrtc, struct device *dev)
+ 			else
+ 				v->periph_clk = clk;
+ 		}
++
++		/* If we have a peripheral clock and we're trying to preserve the startup
++		 * framebuffer, enable the clock now and inhibit the next enable */
++		if (v->periph_clk &&
++		    of_get_property(dev->of_node, "preserve-startup-fb", NULL)) {
++			clk_prepare_enable(v->periph_clk);
++			v->inhibit_next_periph_clk_enable = true;
++		}
++
+ 	} else {
+ 		clk = devm_clk_get(dev, "ext_ref_clk1");
+ 		if (IS_ERR(clk))
+@@ -149,8 +159,12 @@ static void armada168_crtc_enable(struct armada_crtc *dcrtc,
+ 			dcrtc->clk = v->sel_clk;
+ 	}
+ 
+-	if (v->periph_clk)
++	/* Enable the peripheral clock for the LCD as well.
++	 * Note that we may have already enabled it, so inhibit if necessary */
++	if (v->periph_clk && !v->inhibit_next_periph_clk_enable)
+ 		clk_prepare_enable(v->periph_clk);
++	else
++		v->inhibit_next_periph_clk_enable = false;
+ }
+ 
+ const struct armada_variant armada168_ops = {

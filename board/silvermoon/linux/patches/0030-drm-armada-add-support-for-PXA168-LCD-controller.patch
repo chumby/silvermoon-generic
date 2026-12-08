@@ -1,0 +1,228 @@
+From 8fbb28d21dbc5cf9f2963d8b57da02886d90c3a7 Mon Sep 17 00:00:00 2001
+From: Doug Brown <doug@schmorgal.com>
+Date: Tue, 30 Aug 2022 21:32:36 -0700
+Subject: [PATCH 30/50] drm/armada: add support for PXA168 LCD controller
+
+The PXA168 shares mostly the same LCD controller as Dove, with a few
+features missing. This adds support for it.
+
+This commit also adds an additional peripheral clock that can be
+assigned for gating the entire peripheral, so that it will be compatible
+with how the rest of the PXA168 peripherals work with the common clk
+framework.
+---
+ drivers/gpu/drm/armada/Makefile      |   2 +-
+ drivers/gpu/drm/armada/armada_168.c  | 162 +++++++++++++++++++++++++++
+ drivers/gpu/drm/armada/armada_crtc.c |   4 +
+ drivers/gpu/drm/armada/armada_drm.h  |   1 +
+ 4 files changed, 168 insertions(+), 1 deletion(-)
+ create mode 100644 drivers/gpu/drm/armada/armada_168.c
+
+diff --git a/drivers/gpu/drm/armada/Makefile b/drivers/gpu/drm/armada/Makefile
+index dc75a7db9..04a1a7f15 100644
+--- a/drivers/gpu/drm/armada/Makefile
++++ b/drivers/gpu/drm/armada/Makefile
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0
+ armada-y	:= armada_crtc.o armada_drv.o armada_fb.o \
+ 		   armada_gem.o armada_overlay.o armada_plane.o armada_trace.o
+-armada-y	+= armada_510.o
++armada-y	+= armada_510.o armada_168.o
+ armada-$(CONFIG_DEBUG_FS) += armada_debugfs.o
+ armada-$(CONFIG_DRM_FBDEV_EMULATION) += armada_fbdev.o
+ 
+diff --git a/drivers/gpu/drm/armada/armada_168.c b/drivers/gpu/drm/armada/armada_168.c
+new file mode 100644
+index 000000000..59502152e
+--- /dev/null
++++ b/drivers/gpu/drm/armada/armada_168.c
+@@ -0,0 +1,162 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Copyright (C) 2012 Russell King
++ * Copyright (C) 2022 Doug Brown
++ *
++ * Armada 168 variant support
++ */
++#include <linux/clk.h>
++#include <linux/io.h>
++#include <linux/of.h>
++#include <drm/drm_probe_helper.h>
++#include "armada_crtc.h"
++#include "armada_drm.h"
++#include "armada_hw.h"
++
++struct armada168_variant_data {
++	struct clk *clks[4];
++	struct clk *sel_clk;
++	struct clk *periph_clk;
++};
++
++static int armada168_crtc_init(struct armada_crtc *dcrtc, struct device *dev)
++{
++	struct armada168_variant_data *v;
++	struct clk *clk;
++	int idx;
++
++	v = devm_kzalloc(dev, sizeof(*v), GFP_KERNEL);
++	if (!v)
++		return -ENOMEM;
++
++	dcrtc->variant_data = v;
++
++	if (dev->of_node) {
++		struct property *prop;
++		const char *s;
++
++		of_property_for_each_string(dev->of_node, "clock-names", prop,
++					    s) {
++			if (!strcmp(s, "pclk"))
++				idx = 0;
++			else if (!strcmp(s, "ahbbus"))
++				idx = 1;
++			else if (!strcmp(s, "plldivider"))
++				idx = 2;
++			else if (!strcmp(s, "axibus"))
++				idx = 3;
++			else if (!strcmp(s, "periph"))
++				idx = 4;
++			else
++				continue;
++
++			clk = devm_clk_get(dev, s);
++			if (IS_ERR(clk))
++				return PTR_ERR(clk) == -ENOENT ? -EPROBE_DEFER :
++					PTR_ERR(clk);
++			if (idx < 4)
++				v->clks[idx] = clk;
++			else
++				v->periph_clk = clk;
++		}
++	} else {
++		clk = devm_clk_get(dev, "ext_ref_clk1");
++		if (IS_ERR(clk))
++			return PTR_ERR(clk) == -ENOENT ? -EPROBE_DEFER :
++				PTR_ERR(clk);
++
++		v->clks[0] = clk;
++	}
++
++	return 0;
++}
++
++static const u32 armada168_clk_sels[] = {
++	SCLK_16X_PCLK,
++	SCLK_16X_AHB,
++	SCLK_16X_PLL,
++	SCLK_16X_AXI,
++};
++
++static const struct armada_clocking_params armada168_clocking = {
++	/* HDMI requires -0.6%..+0.5% */
++	.permillage_min = 994,
++	.permillage_max = 1005,
++	.settable = BIT(0),
++	.div_max = SCLK_16X_INT_DIV_MASK,
++};
++
++/*
++ * Armada510 specific SCLK register selection.
++ * This gets called with sclk = NULL to test whether the mode is
++ * supportable, and again with sclk != NULL to set the clocks up for
++ * that.  The former can return an error, but the latter is expected
++ * not to.
++ */
++static int armada168_crtc_compute_clock(struct armada_crtc *dcrtc,
++	const struct drm_display_mode *mode, uint32_t *sclk)
++{
++	struct armada168_variant_data *v = dcrtc->variant_data;
++	unsigned long desired_khz = mode->crtc_clock;
++	struct armada_clk_result res;
++	int ret, idx;
++
++	idx = armada_crtc_select_clock(dcrtc, &res, &armada168_clocking,
++				       v->clks, ARRAY_SIZE(v->clks),
++				       desired_khz);
++	if (idx < 0)
++		return idx;
++
++	ret = clk_prepare_enable(res.clk);
++	if (ret)
++		return ret;
++
++	if (sclk) {
++		clk_set_rate(res.clk, res.desired_clk_hz);
++
++		*sclk = res.div | armada168_clk_sels[idx];
++
++		/* We are now using this clock */
++		v->sel_clk = res.clk;
++		swap(dcrtc->clk, res.clk);
++	}
++
++	clk_disable_unprepare(res.clk);
++
++	return 0;
++}
++
++static void armada168_crtc_disable(struct armada_crtc *dcrtc)
++{
++	struct armada168_variant_data *v = dcrtc->variant_data;
++
++	if (v->periph_clk)
++		clk_disable_unprepare(v->periph_clk);
++
++	if (dcrtc->clk) {
++		clk_disable_unprepare(dcrtc->clk);
++		dcrtc->clk = NULL;
++	}
++}
++
++static void armada168_crtc_enable(struct armada_crtc *dcrtc,
++	const struct drm_display_mode *mode)
++{
++	struct armada168_variant_data *v = dcrtc->variant_data;
++
++	if (!dcrtc->clk && v->sel_clk) {
++		if (!WARN_ON(clk_prepare_enable(v->sel_clk)))
++			dcrtc->clk = v->sel_clk;
++	}
++
++	if (v->periph_clk)
++		clk_prepare_enable(v->periph_clk);
++}
++
++const struct armada_variant armada168_ops = {
++	.has_spu_adv_reg = false,
++	.init = armada168_crtc_init,
++	.compute_clock = armada168_crtc_compute_clock,
++	.disable = armada168_crtc_disable,
++	.enable = armada168_crtc_enable,
++};
+diff --git a/drivers/gpu/drm/armada/armada_crtc.c b/drivers/gpu/drm/armada/armada_crtc.c
+index 0900e4466..46372e2fc 100644
+--- a/drivers/gpu/drm/armada/armada_crtc.c
++++ b/drivers/gpu/drm/armada/armada_crtc.c
+@@ -1066,6 +1066,10 @@ static const struct of_device_id armada_lcd_of_match[] = {
+ 		.compatible	= "marvell,dove-lcd",
+ 		.data		= &armada510_ops,
+ 	},
++	{
++		.compatible	= "marvell,pxa168-lcd",
++		.data		= &armada168_ops,
++	},
+ 	{}
+ };
+ MODULE_DEVICE_TABLE(of, armada_lcd_of_match);
+diff --git a/drivers/gpu/drm/armada/armada_drm.h b/drivers/gpu/drm/armada/armada_drm.h
+index 3c0ff221a..872be60a0 100644
+--- a/drivers/gpu/drm/armada/armada_drm.h
++++ b/drivers/gpu/drm/armada/armada_drm.h
+@@ -53,6 +53,7 @@ struct armada_variant {
+ 
+ /* Variant ops */
+ extern const struct armada_variant armada510_ops;
++extern const struct armada_variant armada168_ops;
+ 
+ struct armada_private {
+ 	struct drm_device	drm;

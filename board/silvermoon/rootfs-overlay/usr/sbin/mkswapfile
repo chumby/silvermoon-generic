@@ -1,0 +1,12 @@
+#!/bin/sh
+# mkswapfile <MiB> [file]: make and enable a swap file (default /swapfile,
+# which S06swap enables at boot). On a USB drive, pass its path and add it
+# to /etc/fstab yourself.
+set -e
+MB=${1:?usage: mkswapfile <MiB> [file]}
+F=${2:-/swapfile}
+dd if=/dev/zero of="$F" bs=1M count="$MB"
+chmod 600 "$F"
+mkswap "$F"
+swapon "$F"
+echo "$F: $MB MiB swap enabled"
