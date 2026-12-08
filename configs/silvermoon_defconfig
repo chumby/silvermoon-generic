@@ -52,6 +52,10 @@ BR2_TARGET_ROOTFS_EXT2=y
 BR2_TARGET_ROOTFS_EXT2_4=y
 BR2_TARGET_ROOTFS_EXT2_LABEL="silvermoon"
 BR2_TARGET_ROOTFS_EXT2_SIZE="384M"
+# 4 KiB blocks and one inode per 16 KiB at every size: mke2fs would
+# otherwise pick 1 KiB blocks for the small image, which scales badly
+# when the filesystem grows to fill the card
+BR2_TARGET_ROOTFS_EXT2_MKFS_OPTIONS="-O ^64bit -b 4096 -i 16384"
 # BR2_TARGET_ROOTFS_TAR is not set
 
 # Firmware: Wi-Fi (Marvell SD8686) and Realtek USB Ethernet

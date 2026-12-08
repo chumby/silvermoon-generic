@@ -198,17 +198,36 @@ small programs on the Chumby itself. It is slow: a few hundred lines of C
 take seconds, a larger project with `./configure` can take an hour. For
 anything big, cross-compile on a PC instead (below).
 
+This is what Debian's `build-essential` gives you, in Entware packages:
+
+| Debian | Entware | Notes |
+|---|---|---|
+| `gcc`, `g++` | `gcc` | One package, C and C++ (gcc 8.4) |
+| `libc6-dev` | none | Headers come as an archive, see below |
+| `binutils` | `binutils` | Installed with `gcc` |
+| `make` | `make` | GNU make 4.3 |
+| `dpkg-dev` | none | Entware has no dpkg. Its tools: |
+| ↳ `patch` | `patch` | |
+| ↳ `perl` | `perl` | Core only; modules are `perlbase-*` packages |
+| ↳ `bzip2`, `xz-utils` | `bzip2`, `xz` | `gzip` and `tar` too, for source archives |
+| Debian's essential tools | `bash`, `sed`, `grep`, `gawk`, `findutils`, `diffutils` | The image has BusyBox versions; the GNU ones suit `./configure` better |
+
 Set it up once, after `entware-setup`:
 
 ```sh
 mkswapfile 512                  # gcc needs more than 128 MB of RAM
-opkg install gcc make           # binutils comes with gcc
-opkg install autoconf automake libtool-bin pkg-config patch diffutils \
-             coreutils gawk sed grep findutils tar   # for ./configure scripts
+opkg update
+opkg install gcc make binutils patch perl bzip2 xz gzip tar \
+             bash sed grep gawk findutils diffutils
 mkdir -p /opt/include           # C library and Entware headers (34 MB download)
 wget -O - http://bin.entware.net/armv5sf-k3.2/include/include.tar.gz |
     gunzip -c | tar xf - -C /opt/include
 ```
+
+For projects that use autotools or pkg-config, add
+`opkg install autoconf automake libtool-bin pkg-config`. The BusyBox
+versions of `install`, `sort`, `od` and other core commands usually work;
+Entware has the GNU ones one by one (`coreutils-install`, `coreutils-sort`…).
 
 Then, in each shell where you build:
 
