@@ -191,6 +191,64 @@ takes other feeds (add `src/gz` lines to `/opt/etc/opkg.conf`), but their
 packages must be built for ARMv5 soft-float with glibc. OpenWrt packages do
 not fit (other C library, other CPUs).
 
+### Compiling programs on the device
+
+Entware has a native compiler (gcc 8.4, binutils 2.40), so you can build
+small programs on the Chumby itself. It is slow: a few hundred lines of C
+take seconds, a larger project with `./configure` can take an hour. For
+anything big, cross-compile on a PC instead (below).
+
+Set it up once, after `entware-setup`:
+
+```sh
+mkswapfile 512                  # gcc needs more than 128 MB of RAM
+opkg install gcc make           # binutils comes with gcc
+opkg install autoconf automake libtool-bin pkg-config patch diffutils \
+             coreutils gawk sed grep findutils tar   # for ./configure scripts
+mkdir -p /opt/include           # C library and Entware headers (34 MB download)
+wget -O - http://bin.entware.net/armv5sf-k3.2/include/include.tar.gz |
+    gunzip -c | tar xf - -C /opt/include
+```
+
+Then, in each shell where you build:
+
+```sh
+. /opt/bin/gcc_env.sh           # sets CFLAGS and LDFLAGS for Entware
+export TMPDIR=/opt/tmp          # /tmp is in RAM
+gcc $CFLAGS -o hello hello.c $LDFLAGS
+./configure --prefix=/opt && make && make install
+```
+
+`gcc_env.sh` matters: it links programs against Entware's C library in
+`/opt/lib`, where the libraries they need are found. A program that needs a
+library (ncurses, zlib, openssl…) needs the library's Entware package
+(`opkg install libncursesw zlib libopenssl`); the headers are already in
+`/opt/include`. The image's own libraries in `/usr/lib`, such as X11, ALSA
+and libdrm, have no headers on the device, so build against the Entware
+versions of those. Run `make` without `-j`: parallel jobs run out of memory.
+
+**Cross-compiling on a PC** is much faster. The Buildroot output directory
+has the toolchain the image was built with, and programs built with it use
+the image's own libraries in `/usr/lib`:
+
+```sh
+output/host/bin/arm-linux-gcc -O2 -o hello hello.c
+scp hello root@<address>:
+```
+
+To put a program into the image itself, add it as a Buildroot package
+(`make menuconfig`, or a package of your own under `package/`).
+
+**Kernel modules** cannot be built on the device: Entware's gcc 8.4 is too
+old for this kernel's build options. Build them on the PC with the kernel's
+own build tree and toolchain, then copy the `.ko` file over and load it with
+`insmod`:
+
+```sh
+make -C output/build/linux-6.18.64 ARCH=arm \
+     CROSS_COMPILE=$PWD/output/host/bin/arm-linux- M=$PWD/mymodule
+```
+
 ### VPNs and Tailscale
 
 The kernel has TUN/TAP (`/dev/net/tun`), WireGuard, IPv6, policy routing,
