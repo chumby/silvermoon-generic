@@ -172,6 +172,33 @@ alsamixer
 
 Plugging in headphones switches from the speaker to the headphones.
 
+### More software: Entware and opkg
+
+[Entware](https://entware.net) has a few thousand ready-built packages for
+ARMv5 (`armv5sf-k3.2`), installed with `opkg`. Entware lives in `/opt` with
+its own C library, so it does not change the system in `/usr`. With the
+network up:
+
+```sh
+entware-setup                # installs opkg and the base packages in /opt
+. /etc/profile               # or log in again: puts /opt/bin in PATH
+opkg update
+opkg install <package>       # opkg list | less to see what there is
+```
+
+Entware services (scripts in `/opt/etc/init.d`) start at boot. `opkg` also
+takes other feeds (add `src/gz` lines to `/opt/etc/opkg.conf`), but their
+packages must be built for ARMv5 soft-float with glibc. OpenWrt packages do
+not fit (other C library, other CPUs).
+
+### VPNs and Tailscale
+
+The kernel has TUN/TAP (`/dev/net/tun`), WireGuard, IPv6, policy routing,
+nftables and iptables (`iptables` is iptables-nft), which is what Tailscale,
+OpenVPN and WireGuard need. Tailscale is not in the image; Entware has it
+(`opkg install tailscale`), and so does Tailscale's own download page
+(the static `arm` build).
+
 ## How it boots
 
 ```

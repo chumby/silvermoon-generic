@@ -1,0 +1,17 @@
+#!/bin/sh
+#
+# Start and stop the services of Entware packages (/opt/etc/init.d),
+# once Entware is installed with entware-setup.
+#
+RC=/opt/etc/init.d/rc.unslung
+[ -x $RC ] || exit 0
+
+case "$1" in
+start|stop|restart)
+	$RC "$1"
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac

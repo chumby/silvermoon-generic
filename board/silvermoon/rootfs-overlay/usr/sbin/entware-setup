@@ -1,0 +1,25 @@
+#!/bin/sh
+# Install Entware (https://entware.net) in /opt: the opkg package manager
+# and its ARMv5 soft-float package feed. Entware packages bring their own
+# C library in /opt/lib, so they do not touch the system in /usr.
+ARCH=armv5sf-k3.2
+URL="http://bin.entware.net/$ARCH/installer/generic.sh"
+
+if [ -x /opt/bin/opkg ]; then
+	echo "Entware is already installed. Use: opkg update; opkg install <package>"
+	exit 0
+fi
+if [ -n "$(ls -A /opt 2>/dev/null)" ]; then
+	echo "/opt is not empty. Move its contents away first." >&2
+	exit 1
+fi
+
+script=/tmp/entware-generic.sh
+echo "Downloading $URL"
+wget -q -O "$script" "$URL" || { echo "Download failed. Is the network up?" >&2; exit 1; }
+sh "$script" || exit 1
+rm -f "$script"
+
+echo
+echo "Entware is installed. Log in again (or run: . /etc/profile) to get"
+echo "/opt/bin in your PATH, then: opkg update; opkg install <package>"
