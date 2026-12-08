@@ -1,8 +1,10 @@
 #!/bin/sh
-# NetSurf (framebuffer front end): an SDL window under X, or straight on
-# the display from the text console.
+# NetSurf (framebuffer front end, SDL surface): a window under X, or the
+# whole display from the text console (SDL fbcon driver, touch via tslib).
 if [ -n "$DISPLAY" ]; then
 	exec netsurf-fb -f sdl -w 800 -h 560 "$@"
 fi
 [ -r /etc/profile.d/tslib.sh ] && . /etc/profile.d/tslib.sh
-exec netsurf-fb -f linux -w 800 -h 600 "$@"
+export SDL_VIDEODRIVER=fbcon SDL_FBDEV=/dev/fb0
+[ -n "$TSLIB_TSDEVICE" ] && [ -f /etc/pointercal ] && export SDL_MOUSEDRV=TSLIB SDL_MOUSEDEV=$TSLIB_TSDEVICE
+exec netsurf-fb -f sdl -w 800 -h 600 "$@"

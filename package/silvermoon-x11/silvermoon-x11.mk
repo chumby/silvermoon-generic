@@ -10,6 +10,13 @@ SILVERMOON_X11_SITE_METHOD = local
 SILVERMOON_X11_LICENSE = GPL-2.0
 SILVERMOON_X11_DEPENDENCIES = xserver_xorg-server xapp_xinit
 
+# NetSurf: the wrapper, and DejaVu where NetSurf looks for it
+define SILVERMOON_X11_INSTALL_NETSURF
+	$(INSTALL) -D -m 0755 $(@D)/netsurf $(TARGET_DIR)/usr/bin/netsurf
+	$(INSTALL) -d $(TARGET_DIR)/usr/share/fonts/truetype
+	ln -sfn ../dejavu $(TARGET_DIR)/usr/share/fonts/truetype/dejavu
+endef
+
 define SILVERMOON_X11_INSTALL_TARGET_CMDS
 	# Buildroot's Xorg package starts a bare server at boot (S40xorg): the
 	# console stays the default here, X comes from startx or S95xsession
@@ -18,6 +25,7 @@ define SILVERMOON_X11_INSTALL_TARGET_CMDS
 		$(TARGET_DIR)/etc/X11/xorg.conf.d/10-modesetting.conf
 	$(INSTALL) -D -m 0644 $(@D)/40-touchscreen.conf \
 		$(TARGET_DIR)/etc/X11/xorg.conf.d/40-touchscreen.conf
+	$(INSTALL) -D -m 0644 $(@D)/wallpaper.jpg $(TARGET_DIR)/usr/share/backgrounds/silvermoon.jpg
 	$(INSTALL) -D -m 0755 $(@D)/xinitrc $(TARGET_DIR)/etc/X11/xinit/xinitrc
 	$(INSTALL) -D -m 0755 $(@D)/ts-calibrate-x $(TARGET_DIR)/usr/bin/ts-calibrate-x
 	$(INSTALL) -D -m 0755 $(@D)/osk $(TARGET_DIR)/usr/bin/osk
@@ -29,7 +37,7 @@ define SILVERMOON_X11_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0644 $(@D)/system.jwmrc $(TARGET_DIR)/etc/system.jwmrc
 	$(INSTALL) -d $(TARGET_DIR)/etc/icewm
 	$(INSTALL) -m 0644 $(@D)/icewm/* $(TARGET_DIR)/etc/icewm/
-	$(if $(BR2_PACKAGE_NETSURF),$(INSTALL) -D -m 0755 $(@D)/netsurf $(TARGET_DIR)/usr/bin/netsurf)
+	$(if $(BR2_PACKAGE_NETSURF),$(SILVERMOON_X11_INSTALL_NETSURF))
 endef
 
 # Install after the window managers so that our system.jwmrc wins

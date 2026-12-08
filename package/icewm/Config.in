@@ -15,8 +15,10 @@ config BR2_PACKAGE_ICEWM
 	select BR2_PACKAGE_XLIB_LIBXPM
 	select BR2_PACKAGE_XLIB_LIBXRES
 	select BR2_PACKAGE_FONTCONFIG
-	select BR2_PACKAGE_LIBPNG
-	select BR2_PACKAGE_JPEG
+	select BR2_PACKAGE_IMLIB2
+	select BR2_PACKAGE_IMLIB2_X
+	select BR2_PACKAGE_IMLIB2_PNG
+	select BR2_PACKAGE_IMLIB2_JPEG
 	help
 	  IceWM: a window manager with a classic taskbar, start menu,
 	  themes and CPU/memory/network monitors.

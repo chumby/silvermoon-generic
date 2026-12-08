@@ -73,7 +73,7 @@
         <Opacity>1.0</Opacity>
     </MenuStyle>
 
-    <Desktops width="2" height="1"><Background type="solid">#203040</Background></Desktops>
+    <Desktops width="2" height="1"><Background type="scale">/usr/share/backgrounds/silvermoon.jpg</Background></Desktops>
     <DoubleClickSpeed>600</DoubleClickSpeed>
     <DoubleClickDelta>8</DoubleClickDelta>
     <FocusModel>click</FocusModel>
