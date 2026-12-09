@@ -1,0 +1,24 @@
+# Tailscale features kept in the Silvermoon ipk. Everything else is left out
+# (build.sh asks cmd/featuretags for the ts_omit_ tags of the minimal build
+# that has these). One per line; # starts a comment.
+#
+# Dependencies featuretags does not know about (checked with 1.96.5 and
+# 1.106.4; check again when moving to a new release):
+#   dns needs netstack: 100.100.100.100 (MagicDNS, and all DNS once tailscale
+#     owns resolv.conf) is answered inside netstack, even with a TUN device
+#   netstack needs clientmetrics (it does not compile without it)
+#   unixsocketidentity: without it the CLI is refused everything
+#   ipnbus: optional since 1.106 (without it "tailscale up" polls instead of
+#     watching); kept, it costs nothing
+cli
+osrouter
+dns
+useroutes
+useexitnode
+portmapper
+health
+lazywg
+unixsocketidentity
+netstack
+clientmetrics
+ipnbus
