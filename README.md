@@ -30,7 +30,7 @@ and works with the usual tools.
 
 | defconfig | What you get |
 |---|---|
-| `silvermoon_defconfig` | Text console on the display and the serial port. Wi-Fi, ssh, USB, audio. |
+| `silvermoon_defconfig` | Text console on the display and the serial port. Wi-Fi, ssh, USB, audio, Tailscale. |
 | `silvermoon_x11_jwm_defconfig` | The same, plus X11 with **JWM**, xterm, the NetSurf web browser and an on-screen keyboard. Start it with `startx`. |
 | `silvermoon_x11_icewm_defconfig` | The same with **IceWM** instead of JWM. |
 
@@ -271,18 +271,28 @@ make -C output/build/linux-6.18.64 ARCH=arm \
 ### VPNs and Tailscale
 
 The kernel has TUN/TAP (`/dev/net/tun`), WireGuard, IPv6, policy routing,
-nftables and iptables (`iptables` is iptables-nft), which is what Tailscale,
-OpenVPN and WireGuard need. Tailscale is not in the image; Entware has it
-(`opkg install tailscale`), and so does Tailscale's own download page
-(the static `arm` build). The `tun` module loads at boot
-(`/etc/modules-load.d/tun.conf`).
+nftables, iptables (`iptables` is iptables-nft) and conntrack marks, which
+is what Tailscale, OpenVPN and WireGuard need. The `tun` module loads at
+boot (`/etc/modules-load.d/tun.conf`).
+
+The images have Tailscale 1.96.5 in a small build (`package/tailscale-lite`):
+one binary, `tailscaled` with the `tailscale` command built in. It keeps
+MagicDNS, subnet routes (`--accept-routes`), exit nodes and NAT port mapping,
+and leaves out Tailscale SSH, Taildrop, serve and funnel and the web client.
+It uses about 10 MB of RAM, where Entware's full 1.46 build uses about 14 MB. `tailscaled` does not run until you
+enable it:
 
 ```
-mkswapfile 256                  # tailscaled uses about 26 MB of RAM
-entware-setup
-opkg install tailscale          # 1.46.1; tailscaled starts at boot
-tailscale up                    # prints a login URL
+/etc/init.d/S50tailscaled enable   # start it now and at every boot
+tailscale up                       # prints a login URL
+tailscale set --accept-routes      # to use other nodes' subnet routes
 ```
+
+`/etc/init.d/S50tailscaled disable` stops it and keeps it from starting at
+boot. Its state is in `/var/lib/tailscale`. For the full Tailscale, with
+every feature, use Entware's (`opkg install tailscale`, which starts at
+boot; disable this one first, and note that `/opt/bin/tailscale` comes
+first in the PATH) or the static `arm` build from Tailscale's download page.
 
 ## How it boots
 
@@ -316,6 +326,7 @@ package/
   chumby-obm/                  first-stage boot loader binary
   jwm/, icewm/                 window managers
   silvermoon-x11/              X session: driver, touchscreen, keyboard, WM configs
+  tailscale-lite/              Tailscale, small build
 ```
 
 ## Credits

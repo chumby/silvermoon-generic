@@ -99,7 +99,8 @@ CONFIG_GPIO_CDEV_V1=y
 
 # VPNs and firewalls: TUN/TAP (Tailscale, OpenVPN, WireGuard in user space),
 # IPv6, policy routing, nftables and iptables. Tailscale needs TUN, policy
-# routing (it uses ip rules and table 52) and nftables or iptables.
+# routing (it uses ip rules and table 52), nftables or iptables and conntrack
+# marks (without them it cannot set up routes or DNS).
 # iptables is iptables-nft (on nftables): 6.18 hides the legacy tables.
 CONFIG_TUN=m
 CONFIG_WIREGUARD=m
@@ -111,6 +112,7 @@ CONFIG_NETFILTER=y
 CONFIG_NETFILTER_ADVANCED=y
 CONFIG_NETFILTER_NETLINK=m
 CONFIG_NF_CONNTRACK=m
+CONFIG_NF_CONNTRACK_MARK=y
 CONFIG_NF_NAT=m
 CONFIG_NF_TABLES=m
 CONFIG_NF_TABLES_INET=y
@@ -123,6 +125,7 @@ CONFIG_NFT_REJECT=m
 CONFIG_NFT_COMPAT=m
 CONFIG_NETFILTER_XTABLES=m
 CONFIG_NETFILTER_XT_MARK=m
+CONFIG_NETFILTER_XT_CONNMARK=m
 CONFIG_NETFILTER_XT_TARGET_MASQUERADE=m
 CONFIG_NETFILTER_XT_MATCH_COMMENT=m
 CONFIG_NETFILTER_XT_MATCH_CONNTRACK=m

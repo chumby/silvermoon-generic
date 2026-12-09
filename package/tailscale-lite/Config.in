@@ -1,0 +1,28 @@
+config BR2_PACKAGE_TAILSCALE_LITE
+	bool "tailscale-lite"
+	depends on BR2_PACKAGE_HOST_GO_TARGET_ARCH_SUPPORTS
+	depends on !BR2_PACKAGE_TAILSCALE
+	select BR2_PACKAGE_HOST_GO
+	select BR2_PACKAGE_CA_CERTIFICATES
+	help
+	  Tailscale built small for a 128 MB device: one binary
+	  (tailscaled with the tailscale CLI built in) with MagicDNS,
+	  subnet routes, exit nodes and NAT port mapping, and without
+	  Tailscale SSH, Taildrop, serve/funnel, the web client and other
+	  features. About 10 MB of RAM in use, against about 14 MB for a
+	  full build.
+
+	  https://github.com/tailscale/tailscale
+
+if BR2_PACKAGE_TAILSCALE_LITE
+
+config BR2_PACKAGE_TAILSCALE_LITE_AUTOSTART
+	bool "start tailscaled at boot"
+	help
+	  Start tailscaled at boot. Can be changed on the device in
+	  /etc/default/tailscaled.
+
+endif
+
+comment "tailscale-lite and Buildroot's tailscale package are alternatives"
+	depends on BR2_PACKAGE_TAILSCALE

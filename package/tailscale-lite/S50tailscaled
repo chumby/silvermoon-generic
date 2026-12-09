@@ -1,0 +1,58 @@
+#!/bin/sh
+#
+# Start tailscaled at boot if TAILSCALED_AUTOSTART=yes in
+# /etc/default/tailscaled. "enable" sets that and starts it now,
+# "disable" clears it and stops it.
+#
+TAILSCALED_AUTOSTART=no
+TAILSCALED_ARGS=""
+[ -r /etc/default/tailscaled ] && . /etc/default/tailscaled
+PIDFILE=/run/tailscaled.pid
+STATEDIR=/var/lib/tailscale
+
+start() {
+	printf "Starting tailscaled: "
+	mkdir -p $STATEDIR
+	modprobe -q tun
+	start-stop-daemon -S -q -b -m -p $PIDFILE -x /usr/bin/tailscaled -- \
+		--state=$STATEDIR/tailscaled.state --statedir=$STATEDIR \
+		$TAILSCALED_ARGS && echo OK || echo FAIL
+}
+
+stop() {
+	printf "Stopping tailscaled: "
+	start-stop-daemon -K -q -p $PIDFILE && echo OK || echo FAIL
+	rm -f $PIDFILE
+	# take down the interface, routes and firewall rules
+	/usr/bin/tailscaled --cleanup >/dev/null 2>&1
+}
+
+autostart() {
+	sed -i '/^TAILSCALED_AUTOSTART=/d' /etc/default/tailscaled 2>/dev/null
+	echo "TAILSCALED_AUTOSTART=$1" >> /etc/default/tailscaled
+	echo "tailscaled at boot: $1"
+}
+
+case "$1" in
+start)
+	[ "$TAILSCALED_AUTOSTART" = yes ] || exit 0
+	start
+	;;
+stop)
+	stop
+	;;
+restart)
+	[ -f $PIDFILE ] && stop
+	sleep 1; start
+	;;
+enable)
+	autostart yes; start
+	;;
+disable)
+	autostart no; stop
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart|enable|disable}"
+	exit 1
+	;;
+esac
