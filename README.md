@@ -274,7 +274,15 @@ The kernel has TUN/TAP (`/dev/net/tun`), WireGuard, IPv6, policy routing,
 nftables and iptables (`iptables` is iptables-nft), which is what Tailscale,
 OpenVPN and WireGuard need. Tailscale is not in the image; Entware has it
 (`opkg install tailscale`), and so does Tailscale's own download page
-(the static `arm` build).
+(the static `arm` build). The `tun` module loads at boot
+(`/etc/modules-load.d/tun.conf`).
+
+```
+mkswapfile 256                  # tailscaled uses about 26 MB of RAM
+entware-setup
+opkg install tailscale          # 1.46.1; tailscaled starts at boot
+tailscale up                    # prints a login URL
+```
 
 ## How it boots
 
