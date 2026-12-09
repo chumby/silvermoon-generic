@@ -30,7 +30,7 @@ and works with the usual tools.
 
 | defconfig | What you get |
 |---|---|
-| `silvermoon_defconfig` | Text console on the display and the serial port. Wi-Fi, ssh, USB, audio, Tailscale. |
+| `silvermoon_defconfig` | Text console on the display and the serial port. Wi-Fi, ssh, USB, audio. |
 | `silvermoon_x11_jwm_defconfig` | The same, plus X11 with **JWM**, xterm, the NetSurf web browser and an on-screen keyboard. Start it with `startx`. |
 | `silvermoon_x11_icewm_defconfig` | The same with **IceWM** instead of JWM. |
 
@@ -57,6 +57,23 @@ for the console-only image.
 
 The result is `output/images/sdcard.img` (and `sdcard.img.gz`): a complete
 card image with the boot loaders, the kernel and the root filesystem.
+
+### Optional: Tailscale
+
+To build Tailscale into the image (see [VPNs and Tailscale](#vpns-and-tailscale)),
+add it to the configuration before `make`:
+
+```sh
+printf 'BR2_PACKAGE_TAILSCALE_LITE=y\nBR2_PACKAGE_HOST_GO_BIN=y\n' >> ../output/.config
+make -C ../output olddefconfig
+```
+
+or pick *tailscale-lite* in `make -C ../output menuconfig` (under
+*External options → Silvermoon (Chumby 8)*). `BR2_PACKAGE_HOST_GO_BIN`
+uses Go's pre-built compiler for the PC; without it Buildroot compiles Go
+from source first, which takes much longer. On an output directory that
+has been built already, `make -C ../output tailscale-lite` and then
+`make -C ../output` add it.
 
 ## Installing on your Chumby 8
 
@@ -275,12 +292,13 @@ nftables, iptables (`iptables` is iptables-nft) and conntrack marks, which
 is what Tailscale, OpenVPN and WireGuard need. The `tun` module loads at
 boot (`/etc/modules-load.d/tun.conf`).
 
-The images have Tailscale 1.96.5 in a small build (`package/tailscale-lite`):
-one binary, `tailscaled` with the `tailscale` command built in. It keeps
-MagicDNS, subnet routes (`--accept-routes`), exit nodes and NAT port mapping,
-and leaves out Tailscale SSH, Taildrop, serve and funnel and the web client.
-It uses about 10 MB of RAM, where Entware's full 1.46 build uses about 14 MB. `tailscaled` does not run until you
-enable it:
+Tailscale 1.96.5 can be built into the image, off by default (see
+[Optional: Tailscale](#optional-tailscale)). It is a small build
+(`package/tailscale-lite`): one binary, `tailscaled` with the `tailscale`
+command built in. It keeps MagicDNS, subnet routes (`--accept-routes`), exit
+nodes and NAT port mapping, and leaves out Tailscale SSH, Taildrop, serve and
+funnel and the web client. It uses about 10 MB of RAM, where Entware's full
+1.46 build uses about 14 MB. `tailscaled` does not run until you enable it:
 
 ```
 /etc/init.d/S50tailscaled enable   # start it now and at every boot
@@ -289,10 +307,14 @@ tailscale set --accept-routes      # to use other nodes' subnet routes
 ```
 
 `/etc/init.d/S50tailscaled disable` stops it and keeps it from starting at
-boot. Its state is in `/var/lib/tailscale`. For the full Tailscale, with
-every feature, use Entware's (`opkg install tailscale`, which starts at
-boot; disable this one first, and note that `/opt/bin/tailscale` comes
-first in the PATH) or the static `arm` build from Tailscale's download page.
+boot. Its state is in `/var/lib/tailscale`.
+
+On an image built without tailscale-lite, or for the full Tailscale with
+every feature, use Entware's (`opkg install tailscale`; it starts at boot)
+or the static `arm` build from Tailscale's download page. Entware's needs
+about 14 MB of RAM: make a swap file first (`mkswapfile 256`). If the image
+has tailscale-lite too, disable it first, and note that `/opt/bin/tailscale`
+comes first in the PATH.
 
 ## How it boots
 
