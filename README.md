@@ -316,6 +316,13 @@ about 14 MB of RAM: make a swap file first (`mkswapfile 256`). If the image
 has tailscale-lite too, disable it first, and note that `/opt/bin/tailscale`
 comes first in the PATH.
 
+For a newer Tailscale than either, `tools/tailscale-ipk` builds a current
+release (1.106.4 at the time of writing) as an Entware package, cut down
+like tailscale-lite (about 7.5 MB of RAM). It installs over Entware's
+package and keeps the login. Build it on the PC, put the files on a web
+server and add it as an opkg feed: see
+[tools/tailscale-ipk/README.md](tools/tailscale-ipk/README.md).
+
 ## How it boots
 
 ```
@@ -349,6 +356,9 @@ package/
   jwm/, icewm/                 window managers
   silvermoon-x11/              X session: driver, touchscreen, keyboard, WM configs
   tailscale-lite/              Tailscale, small build
+tools/
+  gen-defconfigs.sh            generates the x11 defconfigs
+  tailscale-ipk/               current Tailscale as an Entware package (see its README)
 ```
 
 ## Credits
