@@ -3,7 +3,8 @@
 # which S06swap enables at boot). On a USB drive, pass its path and add it
 # to /etc/fstab yourself.
 set -e
-MB=${1:?usage: mkswapfile <MiB> [file]}
+[ -n "$1" ] || { echo "usage: mkswapfile <MiB> [file]" >&2; exit 1; }
+MB=$1
 F=${2:-/swapfile}
 dd if=/dev/zero of="$F" bs=1M count="$MB"
 chmod 600 "$F"
