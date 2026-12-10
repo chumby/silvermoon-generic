@@ -37,6 +37,13 @@ and works with the usual tools.
 You can pick packages yourself with `make menuconfig`. The Chumby-specific
 options are under *External options → Silvermoon (Chumby 8)*.
 
+Ready-built images of all three are on the
+[Releases page](https://github.com/chumby/silvermoon-generic/releases/latest):
+`silvermoon-console.img.gz`, `silvermoon-x11-jwm.img.gz` and
+`silvermoon-x11-icewm.img.gz`, with their SHA-256 sums in `SHA256SUMS`.
+To use one, skip [Building](#building) and go to
+[Installing](#installing-on-your-chumby-8).
+
 ## Building
 
 You need a Linux PC with
@@ -93,9 +100,15 @@ software, put the original card back in.
    sudo dd if=output/images/sdcard.img of=/dev/sdX bs=4M conv=fsync status=progress
    ```
 
+   For a downloaded image, unpack it on the way:
+
+   ```sh
+   gunzip -c silvermoon-console.img.gz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+   ```
+
    On Windows or macOS, use a card-writing tool such as balenaEtcher or
-   Raspberry Pi Imager ("use custom image") with `sdcard.img` or
-   `sdcard.img.gz`.
+   Raspberry Pi Imager ("use custom image") with the `.img` or `.img.gz`
+   file.
 
 2. Put the card in the Chumby 8 and power it on. The splash screen shows,
    then the boot messages, then a login prompt on the display. Log in as
@@ -203,8 +216,10 @@ opkg update
 opkg install <package>       # opkg list | less to see what there is
 ```
 
-Entware services (scripts in `/opt/etc/init.d`) start at boot. `opkg` also
-takes other feeds (add `src/gz` lines to `/opt/etc/opkg.conf`), but their
+Entware services (scripts in `/opt/etc/init.d`) start at boot.
+`entware-setup` also installs Entware's `wget-ssl`: the system's BusyBox
+`wget` has no https, and `opkg` downloads with `wget`. `opkg` also takes
+other feeds (add `src/gz` lines to `/opt/etc/opkg.conf`), but their
 packages must be built for ARMv5 soft-float with glibc. OpenWrt packages do
 not fit (other C library, other CPUs).
 
@@ -319,8 +334,17 @@ comes first in the PATH.
 For a newer Tailscale than either, `tools/tailscale-ipk` builds a current
 release (1.106.4 at the time of writing) as an Entware package, cut down
 like tailscale-lite (about 7.5 MB of RAM). It installs over Entware's
-package and keeps the login. Build it on the PC, put the files on a web
-server and add it as an opkg feed: see
+package and keeps the login. A ready-built one is in the Silvermoon opkg
+feed (it needs `wget-ssl`, which `entware-setup` installs):
+
+```sh
+echo "src/gz silvermoon https://chumby.github.io/silvermoon-generic/opkg" >> /opt/etc/opkg.conf
+opkg update
+opkg install tailscale       # or opkg upgrade tailscale, over Entware's
+tailscale up
+```
+
+To build it yourself, see
 [tools/tailscale-ipk/README.md](tools/tailscale-ipk/README.md).
 
 ## How it boots

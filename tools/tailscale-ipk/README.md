@@ -30,10 +30,13 @@ unit: `tailscale up`, MagicDNS, subnet routes, ping both ways.
 
 ## Use on the device
 
-Put the feed directory on a web server, then on the device, with Entware
-installed (`entware-setup`):
+The ready-built package is in the Silvermoon feed,
+`https://chumby.github.io/silvermoon-generic/opkg` (GitHub Pages, from the
+`gh-pages` branch). For your own build, put the feed directory on a web
+server instead. On the device, with Entware installed (`entware-setup`; an
+https feed needs its `wget-ssl`, which `entware-setup` installs):
 
-    echo "src/gz silvermoon http://<server>/<feed path>" >> /opt/etc/opkg.conf
+    echo "src/gz silvermoon https://chumby.github.io/silvermoon-generic/opkg" >> /opt/etc/opkg.conf
     opkg update
     opkg install tailscale      # or: opkg upgrade tailscale
     tailscale up

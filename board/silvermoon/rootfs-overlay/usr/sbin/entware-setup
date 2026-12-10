@@ -20,6 +20,13 @@ wget -q -O "$script" "$URL" || { echo "Download failed. Is the network up?" >&2;
 sh "$script" || exit 1
 rm -f "$script"
 
+# BusyBox wget has no https, and opkg downloads with wget: Entware's
+# wget-ssl (in /opt/bin, ahead of BusyBox in the PATH) lets opkg use https
+# feeds, such as Silvermoon's.
+echo "Installing wget-ssl, for https downloads"
+/opt/bin/opkg update >/dev/null && /opt/bin/opkg install wget-ssl ||
+	echo "wget-ssl was not installed: try again with opkg install wget-ssl" >&2
+
 echo
 echo "Entware is installed. Log in again (or run: . /etc/profile) to get"
 echo "/opt/bin in your PATH, then: opkg update; opkg install <package>"
