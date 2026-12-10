@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silvermoon: generic Linux for the Chumby 8</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 44em; margin: 2em auto; padding: 0 1em; }
+code, pre { font: 14px ui-monospace, monospace; }
+pre { background: #f3f3f3; padding: .75em 1em; overflow-x: auto; }
+@media (prefers-color-scheme: dark) { body { background: #161616; color: #ddd; } pre { background: #262626; } a { color: #8ab4f8; } }
+</style>
+</head>
+<body>
+<h1>Silvermoon</h1>
+<p>Generic Linux (Buildroot) for the Chumby 8. Source, build and install
+instructions: <a href="https://github.com/chumby/silvermoon-generic">github.com/chumby/silvermoon-generic</a>.</p>
+
+<h2>Images</h2>
+<p>Ready-built SD card images (console, X11 with JWM, X11 with IceWM) are on the
+<a href="https://github.com/chumby/silvermoon-generic/releases/latest">Releases page</a>.</p>
+
+<h2>opkg feed</h2>
+<p>Packages for Entware on Silvermoon (<code>armv5-3.2</code>): currently
+Tailscale, a current release cut down for 128 MB.
+With Entware installed (<code>entware-setup</code>):</p>
+<pre>echo "src/gz silvermoon https://chumby.github.io/silvermoon-generic/opkg" &gt;&gt; /opt/etc/opkg.conf
+opkg update
+opkg install tailscale
+tailscale up</pre>
+<p>Package list: <a href="opkg/Packages">opkg/Packages</a>.</p>
+</body>
+</html>

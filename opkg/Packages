@@ -1,0 +1,15 @@
+Package: tailscale
+Version: 1.106.4-1
+Source: https://github.com/tailscale/tailscale
+SourceName: tailscale
+Section: net
+Maintainer: Silvermoon
+Architecture: armv5-3.2
+Installed-Size: 17891727
+Filename: tailscale_1.106.4-1_armv5-3.2.ipk
+Size: 6970949
+SHA256sum: b25fcf039e84e23512267c7bc294e97f02ed129227b71745b828af2ecff83354
+Description:  Tailscale VPN (tailscaled with the tailscale CLI built in), a
+ small static build for Silvermoon (Chumby 8). Needs a kernel with TUN,
+ nftables and conntrack marks, as the Silvermoon images have.
+
